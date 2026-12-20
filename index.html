@@ -42,9 +42,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--altin);outline-
 @media(prefers-reduced-motion:no-preference){.chips button,.seg button{transition:background .15s,color .15s}}
 
 /* ---------- açılış: tam ekran fotoğraf ---------- */
-.hero{position:relative;margin:0 -16px;padding:max(14px,env(safe-area-inset-top)) 18px 16px;min-height:480px;display:flex;flex-direction:column;border-radius:0 0 34px 34px;overflow:hidden;isolation:isolate;background:var(--hg);box-shadow:0 30px 60px -30px rgba(0,0,0,.8)}
+.hero{position:relative;margin-top:max(12px,env(safe-area-inset-top));padding:14px 16px 16px;display:flex;flex-direction:column;border-radius:26px;border:1px solid var(--kenar);overflow:hidden;isolation:isolate;background:var(--hg)}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--himg,none) center 30%/cover no-repeat}
-.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,.7) 0%,rgba(11,11,12,.45) 24%,rgba(11,11,12,0) 44%,rgba(11,11,12,.5) 62%,rgba(11,11,12,.95) 100%)}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(11,11,12,.55),rgba(11,11,12,.35) 40%,rgba(11,11,12,.85))}
 .hero[data-f=gece]{--hg:radial-gradient(120% 80% at 80% 0%,#1d2550,#0d1022 60%,#080a12)}
 .hero[data-f=mavi]{--hg:linear-gradient(170deg,#2b3f8a,#1a2452 50%,#2a2540)}
 .hero[data-f=altin]{--hg:linear-gradient(165deg,#3b2a5a,#a0522d 55%,#f0a050)}
@@ -56,14 +56,16 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--altin);outline-
 .yer.gps svg{color:var(--altin)}
 .yer.kucuk{background:var(--k);border:1px solid var(--kenar);min-height:36px;font-size:14px;padding:4px 12px}
 .hero .yer{align-self:flex-start}
-.faz{margin-top:18px}
+.faz{margin-top:14px}
 .fbas{display:flex;align-items:center;gap:12px}
-.fbas svg{flex:none;width:40px;height:40px;fill:none;stroke:var(--fz);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--fz) 60%,transparent))}
-.faz h1{margin:0;font-size:clamp(44px,12.5vw,58px);font-weight:600;letter-spacing:-2.4px;line-height:1;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.35)}
-.faz p{margin:8px 0 0;font-size:15px;color:rgba(255,255,255,.9);text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 16px rgba(0,0,0,.6)}
+.fbas svg{flex:none;width:32px;height:32px;fill:none;stroke:var(--fz);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--fz) 60%,transparent))}
+.faz h1{margin:0;font-size:clamp(36px,10vw,44px);font-weight:600;letter-spacing:-1.6px;line-height:1;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.35)}
+.faz p{margin:8px 0 0;font-size:14px;color:rgba(255,255,255,.9);text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 16px rgba(0,0,0,.6)}
 .faz p b{color:var(--a2);font-weight:700}
-.hava{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:16px;font-size:14px;color:var(--acik);font-weight:600}
-.hava span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:5px 11px;font-size:13px}
+.planEt{display:block;width:max-content;margin-bottom:6px;font-size:12px;font-weight:600;color:var(--a2);background:rgba(0,0,0,.4);border:1px solid rgba(255,154,60,.45);border-radius:999px;padding:2px 9px;text-shadow:none}
+.hava .eski{color:var(--uyari)}
+.hava{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--acik);font-weight:600}
+.hava span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:rgba(255,255,255,.8)}
 .hava svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
 .hava b{color:#fff}
 .hava .u,.hava .k{color:var(--a2)}
@@ -73,11 +75,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--altin);outline-
 #yay.tut{cursor:grabbing}
 #yay:focus{outline:none}
 #yay:focus-visible{outline:2px solid var(--a);outline-offset:2px;border-radius:12px}
-.olay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:6px;padding:4px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.08);border-radius:20px}
+.olay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:6px;padding:4px;background:var(--k);border:1px solid var(--kenar);border-radius:20px}
 .olay div{border-radius:16px;padding:9px 2px;text-align:center}
 .olay div+div{border-left:1px solid rgba(255,255,255,.08);border-radius:0}
 .olay small{display:block;font-size:11px;color:var(--gri);line-height:1.2}
-.olay b{font-size:17px;font-weight:600}
+.olay b{font-size:16px;font-weight:600}
 .olay .g b{color:var(--altin)}.olay .m b{color:var(--mavi)}
 
 /* ---------- zaman, araçlar, cihazlar ---------- */
@@ -85,15 +87,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--altin);outline-
 .zaman input,.zaman button{background:var(--k);border:1px solid var(--kenar);border-radius:16px;min-height:44px;padding:8px 10px;font-size:15px}
 .zaman button{color:var(--gri);font-weight:500}
 .zaman button.on{background:rgba(255,122,42,.12);color:var(--a);border:1.5px solid var(--a)}
-.araclar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.araclar button{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--k);border:1px solid var(--kenar);border-radius:18px;min-height:54px;font-weight:500;color:#f4f4f4}
-.araclar button svg{color:var(--a)}
+/* araçlar: kartın sağ üstünde simge butonlar; uzun basınca adı görünür */
+.araclar{position:absolute;top:14px;right:14px;display:flex;gap:8px}
+.araclar button{position:relative;display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--a);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.araclar button::after{content:attr(data-ad);position:absolute;top:calc(100% + 8px);right:0;white-space:nowrap;background:#f4f4f4;color:#0b0b0c;font-size:12.5px;font-weight:600;border-radius:10px;padding:5px 10px;opacity:0;transform:translateY(-4px);pointer-events:none;transition:opacity .15s,transform .15s}
+.araclar button.etk::after{opacity:1;transform:none}
+@media(hover:hover){.araclar button:hover::after{opacity:1;transform:none}}
+.hero .yer{max-width:calc(100% - 104px)}
 .cihazlar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.cihazlar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--k);border:1px solid var(--kenar);border-radius:22px;min-height:112px;font-size:17px;font-weight:500;line-height:1.1;color:#f4f4f4;transition:background .2s,box-shadow .2s}
-.cihazlar button svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px;color:var(--a)}
+.cihazlar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--k);border:1px solid var(--kenar);border-radius:22px;min-height:96px;font-size:16px;font-weight:500;line-height:1.1;color:#f4f4f4;transition:background .2s,box-shadow .2s}
+.cihazlar button svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;margin-bottom:6px;color:var(--a)}
 .cihazlar button small{display:block;font-size:12px;font-weight:500;margin-top:3px;opacity:.8;color:var(--gri)}
-.cihazlar button.on{background:var(--grad);border-color:transparent;color:#0b0b0c;box-shadow:0 12px 36px -12px rgba(255,106,26,.7)}
-.cihazlar button.on svg,.cihazlar button.on small{color:#0b0b0c}
+.cihazlar button.on{background:rgba(255,122,42,.1);border:1.5px solid var(--a);color:#fff}
 
 /* ---------- seçimler ---------- */
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--k);border:1px solid var(--kenar);border-radius:18px;padding:4px;margin-top:16px}
@@ -311,19 +316,18 @@ footer p{margin:12px 0 0}
       <p id="fazAlt"></p>
     </div>
     <div class="hava" id="hava"></div>
-    <div class="gyol"><svg id="yay" role="slider" aria-label="Güneşin yolu: saati değiştirmek için topu kaydır"></svg></div>
-    <div class="olay" id="olay"></div>
+    <div class="araclar">
+      <button id="pusulaBtn" aria-label="Güneş pusulası" data-ad="Güneş pusulası"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
+      <button id="arBtn" aria-label="Kamerada gör" data-ad="Kamerada gör"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg></button>
+    </div>
   </section>
+  <div class="gyol"><svg id="yay" role="slider" aria-label="Güneşin yolu: saati değiştirmek için topu kaydır"></svg></div>
+  <div class="olay" id="olay"></div>
 
   <div class="satir zaman">
     <input type="date" id="tarihIn" aria-label="Tarih">
     <input type="time" id="saatIn" aria-label="Saat">
     <button id="simdiBtn" class="on">Şimdi</button>
-  </div>
-
-  <div class="araclar">
-    <button id="pusulaBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Güneş pusulası</button>
-    <button id="arBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>Kamerada gör</button>
   </div>
 
   <div class="etiket">NE İLE ÇEKİYORSUN</div>
@@ -350,7 +354,7 @@ footer p{margin:12px 0 0}
   <div class="sbas"><h2>Işık planı <small>7 gün</small></h2><button class="yer kucuk" data-yerac><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="planYerAd"></span></button></div>
   <p class="snot" id="planYer"></p>
   <div class="plan" id="planListe"></div>
-  <p class="snot">Rüzgâr km/s. <b>RENKLİ</b>: bulut %25–70, gün batımı renkli olabilir · %70+: ışık düz. Rüzgâr hamlesi 38 km/s üstü: Mini 3 Pro için sınırda. Bir saate dokun, çekim ekranı o ana geçer.</p>
+  <p class="snot">Rüzgâr km/s. <b>RENKLİ</b>: bulut %25–70, gün batımı renkli olabilir · %70+: ışık düz. Ani esinti 38 km/s üstü: Mini 3 Pro için sınırda. Bir saate dokun, çekim ekranı o ana geçer.</p>
 </div>
 
 <div class="sayfa" id="s-hareket" hidden>

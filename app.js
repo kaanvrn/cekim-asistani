@@ -164,6 +164,11 @@ try { Object.assign(S, JSON.parse(localStorage.getItem('cekim:durum') || '{}'));
 const kaydet = () => { try { localStorage.setItem('cekim:durum', JSON.stringify(S)); } catch (e) {} };
 const aktifYer = () => (S.yer === 'gps' && S.gps) ? S.gps : (S.yerler[S.yer] || S.yerler[0] || YERLER0[0]);
 
+/* seçilen saat geçmişte kaldıysa (dünden kalan gibi) şimdiye dön: açılışta ve uzun aradan sonra dönünce */
+function eskiPlaniSil() {
+  if ((S.tarih || S.saat) && zaman() < Date.now() - 30 * 6e4) { S.tarih = null; S.saat = null; S.isik = null; kaydet(); return true; }
+  return false;
+}
 function zaman() {
   const n = new Date();
   if (!S.tarih && !S.saat) return n;
@@ -232,8 +237,9 @@ function ciz() {
   $('hava').innerHTML = w
     ? `<span>${IK.bulut}<b>${esc(havaAd(w.kod))}</b> %${Math.round(w.bulut)}</span>`
       + (w.sic != null ? `<span>${IK.sic}<b>${Math.round(w.sic)}°C</b></span>` : '')
-      + `<span class="${w.hamle >= 38 ? 'k' : w.hamle >= 28 ? 'u' : ''}">${IK.ruzgar}<b>${Math.round(w.ruzgar)} km/s</b> hamle ${Math.round(w.hamle)}</span>`
+      + `<span class="${w.hamle >= 38 ? 'k' : w.hamle >= 28 ? 'u' : ''}">${IK.ruzgar}<b>${Math.round(w.ruzgar)} km/s</b> · ani esinti ${Math.round(w.hamle)}</span>`
       + (w.nem != null ? `<span>${IK.nem}<b>%${Math.round(w.nem)}</b></span>` : '')
+      + (Date.now() - HAVA.t > 3 * 36e5 ? `<span class="eski">hava ${sure(Date.now() - HAVA.t).replace(/ \d+ dk$/, '')} önce${navigator.onLine ? '' : ' · internet yok'}</span>` : '')
     : `<span>${navigator.onLine ? 'hava yükleniyor…' : 'hava: internet yok'}</span>`;
   const hf = F.ad === 'Gece' ? 'gece' : F.ad === 'Mavi saat' ? 'mavi' : F.ad === 'Altın saat' ? 'altin' : 'gunduz';
   $('hero').dataset.f = hf;
@@ -248,11 +254,11 @@ function ciz() {
     [E.sabahAltinBit, 'Altın saat bitiyor'], [E.aksamAltinBas, 'Altın saat başlıyor'], [E.batis, 'Gün batıyor'],
     [E.aksamAltinBit, 'Mavi saat başlıyor'], [E.aksamMaviBit, 'Hava kararıyor']
   ].filter(x => x[0] && x[0] - t > 6e4).sort((a, b) => a[0] - b[0]);
-  const ust = g.alt > 0 ? `Güneş <b>${yon(g.az)}</b>, ${Math.round(g.alt)}° yukarıda` : `Güneş ufkun ${Math.round(-g.alt)}° altında`;
-  const gun = planli ? `<b>${p.g}.${iki(p.m + 1)}</b> · ` : '';
   const KISA = { 'Mavi saat başlıyor': 'Mavi saate', 'Altın saat başlıyor': 'Altın saate', 'Gün doğuyor': 'Doğuşa', 'Altın saat bitiyor': 'Altın saatin bitmesine', 'Gün batıyor': 'Batışa', 'Hava kararıyor': 'Karanlığa' };
-  const ust2 = g.alt > 0 ? `güneş ${yon(g.az)}, ${Math.round(g.alt)}° yukarıda` : `güneş ufkun ${Math.round(-g.alt)}° altında`;
-  $('fazAlt').innerHTML = (planli ? `${p.g}.${iki(p.m + 1)} ${hm(t)} · ` : '') + (olaylar[0] ? `${KISA[olaylar[0][1]] || olaylar[0][1]} <b>${sure(olaylar[0][0] - t)}</b> · ` : '') + ust2;
+  /* kısa: sıradaki an + (gündüzse) güneşin yönü; tarih/saat zaten altta yazıyor */
+  const siradaki = olaylar[0] ? `${KISA[olaylar[0][1]] || olaylar[0][1]} <b>${sure(olaylar[0][0] - t)}</b>` : E.dogus ? `Yarın doğuş <b>${hm(E.dogus)}</b> civarı` : '';
+  const planEt = planli ? `<span class="planEt">Planlı · ${p.g}.${iki(p.m + 1)} ${hm(t)}</span>` : '';
+  $('fazAlt').innerHTML = planEt + [siradaki, g.alt > 0 ? `güneş ${yon(g.az)}, ${Math.round(g.alt)}° yukarıda` : ''].filter(Boolean).join(' · ');
   const o = (cls, ad, a) => `<div class="${cls}"><small>${ad}</small><b>${hm(a)}</b></div>`;
   $('olay').innerHTML = o('', 'Doğuş', E.dogus) + o('g', 'Altın', E.aksamAltinBas) + o('', 'Batış', E.batis) + o('m', 'Mavi', E.aksamAltinBit);
   egriCiz();
@@ -323,8 +329,8 @@ function havaNotlari(w, c, isik) {
   const n = [];
   if (!w) return n;
   if (c === 'drone') {
-    if (w.hamle >= 38) n.push(['k', `Hamle <b>${Math.round(w.hamle)} km/s</b>: uçma ya da alçakta ve yakında kal`]);
-    else if (w.hamle >= 28) n.push(['u', `Hamle <b>${Math.round(w.hamle)} km/s</b>: yüksekte rüzgâr daha sert, dönüş bataryasını ayır`]);
+    if (w.hamle >= 38) n.push(['k', `Ani esinti <b>${Math.round(w.hamle)} km/s</b>: uçma ya da alçakta ve yakında kal`]);
+    else if (w.hamle >= 28) n.push(['u', `Ani esinti <b>${Math.round(w.hamle)} km/s</b>: yüksekte rüzgâr daha sert, dönüş bataryasını ayır`]);
   }
   if (yagisli(w)) n.push(['u', `Hava <b>${havaAd(w.kod)}</b>${w.yagis != null ? ` · yağış ihtimali %${w.yagis}` : ''}${c === 'drone' ? ' · drone ıslanmasın' : ''}`]);
   if (isik === 'altin' && w.bulut >= 85) n.push(['u', 'Gök kapalı: altın ışık zayıf olabilir, ekrana bak']);
@@ -431,6 +437,7 @@ function egriCiz() {
   const y = a => a >= 0 ? ufuk - a / max * (ufuk - ust) : ufuk + (a / min) * 22;
   const pd = 14, x = t => pd + (t - t0) / (t1 - t0) * (W - 2 * pd);
   const yol = f => { let d = '', ac = false; sec.forEach(p => { if (f(p.alt)) { d += `${ac ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.alt).toFixed(1)}`; ac = true; } else ac = false; }); return d; };
+  const disari = !surukle && (son.t.getTime() < t0 || son.t.getTime() > t1);
   const nt = Math.min(t1, Math.max(t0, son.t.getTime())), na = gunes(new Date(nt), son.yer.lat, son.yer.lng).alt;
   const nx = x(nt), ny = y(na), renk = na > 6 ? '#ffd28a' : na > -4 ? '#ff9a3c' : na > -6 ? '#7d95ff' : '#9aa6ff';
   const isaret = (t, ad) => t && t >= t0 && t <= t1 ? `<circle cx="${x(t)}" cy="${y(gunes(t, son.yer.lat, son.yer.lng).alt)}" r="3.5" fill="#fff" opacity=".8"/>` : '';
@@ -442,13 +449,13 @@ function egriCiz() {
     <path d="${yol(a => a <= 0.2)}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.6" stroke-dasharray="3 5"/>
     <path d="${yol(a => a >= -0.2)}" fill="none" stroke="url(#yolG)" stroke-width="3" stroke-linecap="round"/>
     ${isaret(E.dogus)}${isaret(E.aksamAltinBas)}${isaret(E.batis)}
-    <line x1="${nx}" x2="${nx}" y1="${ny}" y2="${ufuk}" stroke="${renk}" stroke-opacity=".35" stroke-width="1.2"/>
+    ${disari ? '' : `<line x1="${nx}" x2="${nx}" y1="${ny}" y2="${ufuk}" stroke="${renk}" stroke-opacity=".35" stroke-width="1.2"/>
     <circle cx="${nx}" cy="${ny}" r="${surukle ? 20 : 15}" fill="${renk}" opacity=".22"/>
-    <circle cx="${nx}" cy="${ny}" r="9" fill="${renk}" stroke="#fff" stroke-width="2.5"/>
+    <circle cx="${nx}" cy="${ny}" r="9" fill="${renk}" stroke="#fff" stroke-width="2.5"/>`}
     ${etiket}
     <text x="0" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)">${hm(new Date(t0))}</text>
     <text x="${W}" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="end">${hm(new Date(t1))}</text>
-    <text x="${W / 2}" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="middle">${surukle ? '' : '← topu kaydır, saati değiştir →'}</text>`;
+    <text x="${W / 2}" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="middle">${surukle ? '' : disari ? 'Gece · saat seçmek için yola dokun' : '← topu kaydır, saati değiştir →'}</text>`;
 }
 /* sürükleme: x → saat; önemli anlara 6 dk yakınsa oraya otur */
 let yolRaf = 0, yolX = 0;
@@ -850,6 +857,15 @@ function sekmeGoster() {
 }
 addEventListener('hashchange', sekmeGoster);
 $('arBtn').addEventListener('click', () => $('arAc').click());
+/* araç simgeleri: uzun basınca adı görünür, o basış butonu açmaz */
+document.querySelectorAll('.araclar button').forEach(b => {
+  let zam = 0, uzun = false;
+  const kapat = () => { clearTimeout(zam); setTimeout(() => b.classList.remove('etk'), uzun ? 1200 : 0); };
+  b.addEventListener('pointerdown', () => { uzun = false; zam = setTimeout(() => { uzun = true; b.classList.add('etk'); }, 450); });
+  b.addEventListener('pointerup', kapat); b.addEventListener('pointerleave', kapat); b.addEventListener('pointercancel', kapat);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.addEventListener('click', e => { if (uzun) { e.stopImmediatePropagation(); uzun = false; } }, true);
+});
 
 /* =========================================================
    ÇEKİM LİSTESİ VE KAYITLI AYARLAR
@@ -901,8 +917,14 @@ window.CA = { get son() { return son; }, get S() { return S; }, aktifYer, gunes,
 /* açılış */
 { const q = new URLSearchParams(location.search).get('cihaz'); if (['drone', 'kamera', 'iphone'].includes(q)) S.cihaz = q; }
 hareketlerCiz();
+eskiPlaniSil();
 ciz();
 sekmeGoster();
+let gizlendi = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { gizlendi = Date.now(); return; }
+  if (gizlendi && Date.now() - gizlendi > 15 * 6e4 && eskiPlaniSil()) ciz();
+});
 if (S.yer === 'gps') gpsAl();
 havaAl();
 setInterval(() => { if (!S.tarih && !S.saat) ciz(); }, 60000);

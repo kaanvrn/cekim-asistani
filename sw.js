@@ -1,6 +1,6 @@
 /* Çevrimdışı çalışma: önce ağdan dener, internet yoksa son kaydedilen kopyayı açar.
    Dosya değiştiğinde SURUM'ü artır. */
-const SURUM = 'cekim-v6';
+const SURUM = 'cekim-v9';
 const DOSYALAR = ['./', './index.html', './app.js', './araclar.js', './manifest.webmanifest', './icon-180.png', './icon-512.png', 'faz-gece.jpg', 'faz-mavi.jpg', 'faz-altin.jpg', 'faz-gunduz.jpg', 'konu-portre.jpg', 'konu-sokak.jpg', 'konu-manzara.jpg', 'konu-detay.jpg', 'font/geist-latin-wght-normal.woff2', 'font/geist-latin-ext-wght-normal.woff2'];
 
 self.addEventListener('install', e => {
