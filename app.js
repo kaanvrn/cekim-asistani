@@ -107,11 +107,11 @@ const D_ISIK = [
   { id: 'gunes', ad: 'Güneşli', wb: '5500K', iso: '100' },
   { id: 'bulut', ad: 'Bulutlu', wb: '6000–6500K', iso: '100', nd: [2, 3] },
   { id: 'altin', ad: 'Altın saat', wb: '5000–6000K', iso: '100', nd: [2, 3] },
-  { id: 'mavi', ad: 'Mavi saat', wb: '—', iso: '≤ 800', nd: null }
+  { id: 'mavi', ad: 'Mavi saat', wb: '5500K', iso: '≤ 800', nd: null }
 ];
 const D_PROFIL = [
-  { id: 'dcine', ad: 'D-Cinelike 10-bit', tanim: 'renk verilecek çekimler', kural: 'Kırpmadan <b>parlak</b> pozla' },
-  { id: 'normal', ad: 'Normal 8-bit', tanim: 'hazır görüntü · LUT: C_Canli_Dogal', kural: 'Şüphedeysen <b>bir kademe koyu</b>' }
+  { id: 'dcine', ad: 'D-Cinelike 10-bit', kisa: 'D-Cinelike', tanim: 'renk verilecek çekimler', kural: 'Kırpmadan <b>parlak</b> pozla' },
+  { id: 'normal', ad: 'Normal 8-bit', kisa: 'Normal', tanim: 'hazır görüntü · LUT: C_Canli_Dogal', kural: 'Şüphedeysen <b>bir kademe koyu</b>' }
 ];
 const D_HIZ = [
   { id: 'n', ad: 'Normal · 25p', fps: '25p', ss: '1/50', eksi: 0, pr: '%100' },
@@ -182,11 +182,11 @@ try { HAVA = JSON.parse(localStorage.getItem('cekim:hava') || 'null'); } catch (
 let havaYukleniyor = false;
 async function havaAl(zorla) {
   const y = aktifYer(), key = havaKey(y);
-  if (!zorla && HAVA && HAVA.key === key && Date.now() - HAVA.t < 30 * 6e4) return;
+  if (!zorla && HAVA && HAVA.key === key && HAVA.h.temperature_2m && Date.now() - HAVA.t < 30 * 6e4) return;
   if (havaYukleniyor) return;
   havaYukleniyor = true;
   try {
-    const u = `https://api.open-meteo.com/v1/forecast?latitude=${y.lat}&longitude=${y.lng}&hourly=cloud_cover,wind_speed_10m,wind_gusts_10m,weather_code,precipitation_probability&wind_speed_unit=kmh&timezone=auto&forecast_days=16`;
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${y.lat}&longitude=${y.lng}&hourly=cloud_cover,temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,weather_code,precipitation_probability&wind_speed_unit=kmh&timezone=auto&forecast_days=16`;
     const j = await (await fetch(u)).json();
     if (!j.hourly) throw new Error('hava yok');
     HAVA = { key, t: Date.now(), off: j.utc_offset_seconds * 1000, h: j.hourly };
@@ -195,13 +195,14 @@ async function havaAl(zorla) {
   } catch (e) {}
   havaYukleniyor = false;
   ciz();
+  if (!$('s-plan').hidden) planCiz();
 }
 function havaAn(t) {
   if (!HAVA || HAVA.key !== havaKey(aktifYer())) return null;
   const H = HAVA.h, ilk = Date.parse(H.time[0] + ':00Z') - HAVA.off;
   const i = Math.round((t - ilk) / 36e5);
   if (i < 0 || i >= H.time.length) return null;
-  return { bulut: H.cloud_cover[i], ruzgar: H.wind_speed_10m[i], hamle: H.wind_gusts_10m[i], kod: H.weather_code[i], yagis: H.precipitation_probability?.[i] };
+  return { sic: H.temperature_2m?.[i], nem: H.relative_humidity_2m?.[i], ciy: H.dew_point_2m?.[i], bulut: H.cloud_cover[i], ruzgar: H.wind_speed_10m[i], hamle: H.wind_gusts_10m[i], kod: H.weather_code[i], yagis: H.precipitation_probability?.[i] };
 }
 function havaAd(k) {
   if (k == null) return '';
@@ -229,8 +230,15 @@ function ciz() {
 
   /* hava */
   $('hava').innerHTML = w
-    ? `<b>${esc(havaAd(w.kod))}</b> · bulut %${Math.round(w.bulut)}<br><span class="${w.hamle >= 38 ? 'u' : ''}">rüzgâr ${Math.round(w.ruzgar)} · hamle ${Math.round(w.hamle)} km/s</span>`
-    : (navigator.onLine ? 'hava yükleniyor…' : 'hava: internet yok');
+    ? `<span>${IK.bulut}<b>${esc(havaAd(w.kod))}</b> %${Math.round(w.bulut)}</span>`
+      + (w.sic != null ? `<span>${IK.sic}<b>${Math.round(w.sic)}°C</b></span>` : '')
+      + `<span class="${w.hamle >= 38 ? 'k' : w.hamle >= 28 ? 'u' : ''}">${IK.ruzgar}<b>${Math.round(w.ruzgar)} km/s</b> hamle ${Math.round(w.hamle)}</span>`
+      + (w.nem != null ? `<span>${IK.nem}<b>%${Math.round(w.nem)}</b></span>` : '')
+    : `<span>${navigator.onLine ? 'hava yükleniyor…' : 'hava: internet yok'}</span>`;
+  const hf = F.ad === 'Gece' ? 'gece' : F.ad === 'Mavi saat' ? 'mavi' : F.ad === 'Altın saat' ? 'altin' : 'gunduz';
+  $('hero').dataset.f = hf;
+  $('fazIk').innerHTML = FAZ_IK[hf];
+  $('hero').style.setProperty('--himg', GORSEL.has('faz-' + hf) ? `url(faz-${hf}.jpg)` : 'none');
 
   /* faz */
   $('faz').style.setProperty('--fz', F.renk);
@@ -242,9 +250,11 @@ function ciz() {
   ].filter(x => x[0] && x[0] - t > 6e4).sort((a, b) => a[0] - b[0]);
   const ust = g.alt > 0 ? `Güneş <b>${yon(g.az)}</b>, ${Math.round(g.alt)}° yukarıda` : `Güneş ufkun ${Math.round(-g.alt)}° altında`;
   const gun = planli ? `<b>${p.g}.${iki(p.m + 1)}</b> · ` : '';
-  $('fazAlt').innerHTML = gun + ust + (olaylar[0] ? ` · ${olaylar[0][1].toLowerCase()} <b>${hm(olaylar[0][0])}</b> (${sure(olaylar[0][0] - t)})` : '');
+  const KISA = { 'Mavi saat başlıyor': 'Mavi saate', 'Altın saat başlıyor': 'Altın saate', 'Gün doğuyor': 'Doğuşa', 'Altın saat bitiyor': 'Altın saatin bitmesine', 'Gün batıyor': 'Batışa', 'Hava kararıyor': 'Karanlığa' };
+  const ust2 = g.alt > 0 ? `güneş ${yon(g.az)}, ${Math.round(g.alt)}° yukarıda` : `güneş ufkun ${Math.round(-g.alt)}° altında`;
+  $('fazAlt').innerHTML = (planli ? `${p.g}.${iki(p.m + 1)} ${hm(t)} · ` : '') + (olaylar[0] ? `${KISA[olaylar[0][1]] || olaylar[0][1]} <b>${sure(olaylar[0][0] - t)}</b> · ` : '') + ust2;
   const o = (cls, ad, a) => `<div class="${cls}"><small>${ad}</small><b>${hm(a)}</b></div>`;
-  $('olay').innerHTML = o('', 'Doğuş', E.dogus) + o('g', 'Altın sabah', E.sabahAltinBit) + o('g', 'Altın akşam', E.aksamAltinBas) + o('m', 'Mavi saat', E.aksamAltinBit);
+  $('olay').innerHTML = o('', 'Doğuş', E.dogus) + o('g', 'Altın', E.aksamAltinBas) + o('', 'Batış', E.batis) + o('m', 'Mavi', E.aksamAltinBit);
   egriCiz();
 
   /* cihaz ve akış */
@@ -254,8 +264,6 @@ function ciz() {
   document.querySelectorAll('#cihazlar button').forEach(b => b.classList.toggle('on', b.dataset.v === c));
   $('bos').hidden = !!c;
   $('sonuc').hidden = !c;
-  $('hareketler').hidden = c !== 'drone';
-  if (c !== 'drone') hareketKapat();
   if (!c) { $('akis').innerHTML = ''; $('ekler').innerHTML = ''; return; }
 
   const oto = otoIsik(F, w, c);
@@ -273,15 +281,18 @@ function ciz() {
     if (S.mod === 'foto') G.push(['NE ÇEKİYORSUN', 'iKonu', I_FOTO]);
     else G.push(['UYGULAMA', 'iApp', I_APP], ['HIZ', S.iApp === 'bm' ? 'bmHiz' : 'iHiz', S.iApp === 'bm' ? BM_HIZ : I_HIZ]);
   }
-  $('akis').innerHTML = G.map(([et, k, l]) => et
+  $('akis').innerHTML = G.map(([et, k, l]) => KONU_KEY.includes(k)
+    ? `<div class="etiket">${et}</div><div class="kartlar" style="--n:${l.length}">${l.map(x => konuKart(k, x)).join('')}</div>`
+    : et
     ? `<div class="etiket">${et}</div><div class="chips">${l.map(x => `<button data-k="${k}" data-v="${x.id}" class="${x.id === S[k] ? 'on' : ''}">${x.ad}</button>`).join('')}</div>`
     : `<div class="seg">${l.map(x => `<button data-k="${k}" data-v="${x.id}" class="${x.id === S[k] ? 'on' : ''}">${x.ad}</button>`).join('')}</div>`).join('')
     + `<div class="etiket">IŞIK</div><div class="chips">${isikler.map(i => `<button data-k="isik" data-v="${i.id}" class="${i.id === isik ? 'on' : ''}">${i.ad}${i.id === oto ? `<span class="oneri">${planli ? 'o saatte' : 'şimdi'}</span>` : ''}</button>`).join('')}</div>`;
 
   const r = c === 'drone' ? droneSonuc(isik) : c === 'kamera' ? (S.mod === 'foto' ? fotoSonuc(isik) : videoSonuc(isik)) : (S.mod === 'foto' ? iFotoSonuc(isik) : S.iApp === 'bm' ? bmSonuc(isik) : iVideoSonuc(isik));
   r.notlar.unshift(...havaNotlari(w, c, isik));
-  $('sonuc').innerHTML = `<h2>${r.baslik}</h2><div class="tanim">${r.tanim}</div>
-    <div class="kutular">${r.kutular.map(([a, d]) => `<div class="kutu"><small>${a}</small><span class="${String(d).length > 6 ? 'uzun' : ''}">${d}</span></div>`).join('')}</div>
+  SONUC = r;
+  $('sonuc').innerHTML = `<div class="shead"><div><h2>${r.baslik}</h2><div class="tanim">${r.tanim}</div></div><button class="kaydetBtn" id="kaydetBtn" aria-label="Ayarı kaydet" title="Kaydet">${IK.yer}</button></div>
+    <div class="kutular">${r.kutular.map(([a, d]) => `<div class="kutu"><small>${a}</small>${d === 'yok' ? `<span class="yok"><i></i><em>${a === 'ND' ? 'takma' : 'gerek yok'}</em></span>` : `<span class="${String(d).length > 6 ? 'uzun' : ''}">${d}</span>`}</div>`).join('')}</div>
     <div class="sabit">${r.sabit.map(s => `<span>${s}</span>`).join('')}</div>
     <ul class="notlar">${r.notlar.map(n => typeof n === 'string' ? `<li>${n}</li>` : `<li class="${n[0]}">${n[1]}</li>`).join('')}</ul>
     <div class="arac-link">${aracListesi(c).map(k => `<button data-arac="${k}">${ARAC_AD[k]}</button>`).join('')}</div>`;
@@ -317,6 +328,8 @@ function havaNotlari(w, c, isik) {
   }
   if (yagisli(w)) n.push(['u', `Hava <b>${havaAd(w.kod)}</b>${w.yagis != null ? ` · yağış ihtimali %${w.yagis}` : ''}${c === 'drone' ? ' · drone ıslanmasın' : ''}`]);
   if (isik === 'altin' && w.bulut >= 85) n.push(['u', 'Gök kapalı: altın ışık zayıf olabilir, ekrana bak']);
+  if (w.sic != null && w.ciy != null && w.sic - w.ciy <= 2.5) n.push(['u', `Nem yüksek (%${Math.round(w.nem)}): <b>lens buğulanabilir</b> · sıcak arabadan çıkınca 10–15 dk bekle, bez yanında olsun`]);
+  if (c === 'drone' && w.sic != null && w.sic <= 5) n.push(['u', `Hava <b>${Math.round(w.sic)}°C</b>: batarya hızlı düşer · cepte sıcak tut, kalkışta 1 dk alçakta beklet`]);
   return n;
 }
 
@@ -357,11 +370,11 @@ function droneSonuc(isik) {
   const n = [];
   if (I.id === 'gunes') n.push(`Mevsim <b>${yaz ? 'yaz' : 'kış'}</b> · ${yaz ? 'yaz ND32–64' : 'kış ND16–32'} (normal hızda)`);
   if (I.id === 'altin') n.push('WB <b>ekrana bak</b> · ışık hızlı düşer, ND\'yi sık kontrol et');
-  if (I.id === 'mavi') n.push('ISO <b>800 temiz</b> · 1600 idare eder · 3200+ yok');
+  if (I.id === 'mavi') n.push('ISO <b>800 temiz</b> · 1600 idare eder · 3200+ yok', 'WB <b>5500K</b>\'da bırak = gök mavi kalır · ışıklara eşitlersen mavi kaybolur');
   if (Hz.eksi && nd) n.push('Slow: ND <b>bir kademe az</b> · Premiere %50');
   if (P.id === 'normal') n.push(D_NORMAL_NOT[I.id]);
   n.push(P.kural + ' · histogram ve zebraya bak');
-  return { baslik: `${P.ad} · ${I.ad}`, tanim: P.tanim, kutular: [['ND', nd ? `ND${2 ** (nd[0] - Hz.eksi)}–${2 ** (nd[1] - Hz.eksi)}` : 'yok'], ['WB', I.wb], ['ISO', I.iso]], sabit: [`4K · ${Hz.fps}`, Hz.ss, 'H.265', 'Manuel WB', 'Keskinlik −2', 'Premiere ' + Hz.pr], notlar: n };
+  return { baslik: `${P.kisa} · ${I.ad}`, tanim: P.ad.split(' ').pop() + ' · ' + P.tanim, kutular: [['ND', nd ? `ND${2 ** (nd[0] - Hz.eksi)}–${2 ** (nd[1] - Hz.eksi)}` : 'yok'], ['WB', I.wb], ['ISO', I.iso]], sabit: [`4K · ${Hz.fps}`, Hz.ss, 'H.265', 'Manuel WB', 'Keskinlik −2', 'Premiere ' + Hz.pr], notlar: n };
 }
 function iFotoSonuc(isik) {
   const k = I_FOTO.find(x => x.id === S.iKonu) || I_FOTO[0], n = [k.not];
@@ -395,27 +408,70 @@ function bmSonuc(isik) {
   return { baslik: `${h.ad} · ${I.ad}`, tanim: 'iPhone 11 · Blackmagic Camera', kutular: [['ND', nd], ['WB', I.wb], ['ISO', isik === 'gece' ? '≤ 800' : 'en düşük']], sabit: [`4K · ${h.fps}`, h.ss, 'H.265', 'Lens 1x', 'Premiere ' + h.pr], notlar: n };
 }
 
-/* --- gün eğrisi --- */
+/* --- güneş yolu: topu kaydır, saat değişsin --- */
+const FAZ_IK = {
+  gunduz: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  altin: '<svg viewBox="0 0 24 24"><path d="M7 16a5 5 0 0 1 10 0M2 16h20M5 20h14M12 4v3M4.9 8.9l1.6 1.6M19.1 8.9l-1.6 1.6"/></svg>',
+  mavi: '<svg viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M8 16a4 4 0 0 1 8 0"/><path d="M18 4.5a3 3 0 1 0 2.5 4.6A3.6 3.6 0 0 1 18 4.5z"/></svg>',
+  gece: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'
+};
 const svg = $('yay');
+let yolAralik = null, surukle = false;
 function egriCiz() {
   if (!son) return;
-  const W = svg.clientWidth || 340, H = 140, ust = 10, alt = 20;
-  const { pts, bas } = son.E;
-  const max = Math.max(10, ...pts.map(p => p.alt)), min = Math.min(-10, ...pts.map(p => p.alt));
-  const y = a => ust + (max - a) / (max - min) * (H - ust - alt), x = i => i / (pts.length - 1) * W;
-  const bant = (a, b, renk, op) => `<rect x="0" y="${y(b)}" width="${W}" height="${y(a) - y(b)}" fill="${renk}" opacity="${op}"/>`;
-  const yol = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.alt).toFixed(1)}`).join('');
-  const nx = (son.t - bas) / GUN * W, ny = y(son.g.alt);
-  const saatler = [0, 6, 12, 18, 24].map(h => `<text x="${Math.min(W - 14, Math.max(0, h / 24 * W - 6))}" y="${H - 3}" fill="#5d6268" font-size="12" font-weight="700">${iki(h % 24)}</text>`).join('');
+  const W = svg.clientWidth || 340, H = 120, ust = 22, alt = 16;
+  const { pts, E } = { pts: son.E.pts, E: son.E };
+  /* aralık: doğuştan 90 dk önce → batıştan 90 dk sonra (kutup günlerinde tüm gün) */
+  let t0 = E.dogus ? E.dogus.getTime() - 90 * 6e4 : son.E.bas, t1 = E.batis ? E.batis.getTime() + 90 * 6e4 : son.E.bas + GUN;
+  t0 = Math.max(t0, son.E.bas); t1 = Math.min(t1, son.E.bas + GUN);
+  yolAralik = { t0, t1, W };
+  const sec = pts.filter(p => p.t >= t0 && p.t <= t1);
+  const max = Math.max(8, ...sec.map(p => p.alt)), min = Math.min(-10, ...sec.map(p => p.alt));
+  const ufuk = H - alt - 26;
+  const y = a => a >= 0 ? ufuk - a / max * (ufuk - ust) : ufuk + (a / min) * 22;
+  const pd = 14, x = t => pd + (t - t0) / (t1 - t0) * (W - 2 * pd);
+  const yol = f => { let d = '', ac = false; sec.forEach(p => { if (f(p.alt)) { d += `${ac ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.alt).toFixed(1)}`; ac = true; } else ac = false; }); return d; };
+  const nt = Math.min(t1, Math.max(t0, son.t.getTime())), na = gunes(new Date(nt), son.yer.lat, son.yer.lng).alt;
+  const nx = x(nt), ny = y(na), renk = na > 6 ? '#ffd28a' : na > -4 ? '#ff9a3c' : na > -6 ? '#7d95ff' : '#9aa6ff';
+  const isaret = (t, ad) => t && t >= t0 && t <= t1 ? `<circle cx="${x(t)}" cy="${y(gunes(t, son.yer.lat, son.yer.lng).alt)}" r="3.5" fill="#fff" opacity=".8"/>` : '';
+  const etiket = surukle ? `<g transform="translate(${Math.min(W - 26, Math.max(26, nx))} ${Math.max(12, ny - 22)})"><rect x="-25" y="-12" width="50" height="22" rx="11" fill="#f4f4f4"/><text y="4" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0b0b0c">${hm(new Date(nt))}</text></g>` : '';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `${bant(-4, 6, '#ffc46b', .16)}${bant(-6, -4, '#6f8dff', .22)}
-    <line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#2a2e34" stroke-width="2"/>
-    <path d="${yol}" fill="none" stroke="#c9cdd2" stroke-width="2.5"/>
-    <line x1="${nx}" x2="${nx}" y1="${ust}" y2="${H - alt}" stroke="#ffffff22" stroke-width="2"/>
-    <circle cx="${nx}" cy="${ny}" r="9" fill="${son.g.alt > 6 ? '#fff' : son.g.alt > -4 ? '#ffc46b' : '#6f8dff'}" stroke="#0b0d10" stroke-width="3"/>
-    <text x="4" y="${y(6) - 4}" fill="#ffc46b" font-size="12" font-weight="700">altın</text>
-    <text x="4" y="${y(-6) + 13}" fill="#6f8dff" font-size="12" font-weight="700">mavi</text>${saatler}`;
+  svg.setAttribute('aria-valuetext', hm(new Date(nt)));
+  svg.innerHTML = `<defs><linearGradient id="yolG" x1="0" x2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset=".5" stop-color="#ffd28a"/><stop offset="1" stop-color="#ff7a2a"/></linearGradient></defs>
+    <line x1="0" x2="${W}" y1="${ufuk}" y2="${ufuk}" stroke="rgba(255,255,255,.35)" stroke-width="1.2" stroke-dasharray="4 5"/>
+    <path d="${yol(a => a <= 0.2)}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.6" stroke-dasharray="3 5"/>
+    <path d="${yol(a => a >= -0.2)}" fill="none" stroke="url(#yolG)" stroke-width="3" stroke-linecap="round"/>
+    ${isaret(E.dogus)}${isaret(E.aksamAltinBas)}${isaret(E.batis)}
+    <line x1="${nx}" x2="${nx}" y1="${ny}" y2="${ufuk}" stroke="${renk}" stroke-opacity=".35" stroke-width="1.2"/>
+    <circle cx="${nx}" cy="${ny}" r="${surukle ? 20 : 15}" fill="${renk}" opacity=".22"/>
+    <circle cx="${nx}" cy="${ny}" r="9" fill="${renk}" stroke="#fff" stroke-width="2.5"/>
+    ${etiket}
+    <text x="0" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)">${hm(new Date(t0))}</text>
+    <text x="${W}" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="end">${hm(new Date(t1))}</text>
+    <text x="${W / 2}" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="middle">${surukle ? '' : '← topu kaydır, saati değiştir →'}</text>`;
 }
+/* sürükleme: x → saat; önemli anlara 6 dk yakınsa oraya otur */
+let yolRaf = 0, yolX = 0;
+function yolSaat(clientX) {
+  if (!yolAralik || !son) return;
+  const r = svg.getBoundingClientRect(), pd = 14 * r.width / yolAralik.W, u = Math.min(1, Math.max(0, (clientX - r.left - pd) / (r.width - 2 * pd)));
+  let t = yolAralik.t0 + u * (yolAralik.t1 - yolAralik.t0);
+  const E = son.E;
+  for (const k of [E.dogus, E.sabahAltinBit, E.aksamAltinBas, E.batis, E.aksamAltinBit, E.aksamMaviBit]) if (k && Math.abs(k - t) < 6 * 6e4) { t = k.getTime(); break; }
+  const p = parca(new Date(t));
+  S.tarih = tarihYaz(p); S.saat = `${iki(p.h)}:${iki(p.dk)}`; S.isik = null;
+  ciz();
+}
+svg.addEventListener('pointerdown', e => { surukle = true; svg.classList.add('tut'); svg.setPointerCapture(e.pointerId); yolSaat(e.clientX); });
+svg.addEventListener('pointermove', e => { if (!surukle) return; yolX = e.clientX; if (!yolRaf) yolRaf = requestAnimationFrame(() => { yolRaf = 0; yolSaat(yolX); }); });
+const yolBit = () => { if (!surukle) return; surukle = false; svg.classList.remove('tut'); kaydet(); egriCiz(); };
+svg.addEventListener('pointerup', yolBit); svg.addEventListener('pointercancel', yolBit);
+svg.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault(); const t = new Date(son.t.getTime() + (e.key === 'ArrowRight' ? 10 : -10) * 6e4), p = parca(t);
+  S.tarih = tarihYaz(p); S.saat = `${iki(p.h)}:${iki(p.dk)}`; S.isik = null; kaydet(); ciz();
+});
+svg.setAttribute('tabindex', '0');
 const ro = new ResizeObserver(egriCiz); ro.observe(svg);
 
 /* =========================================================
@@ -489,7 +545,7 @@ $('gpsBtn').addEventListener('click', gpsAl);
    ========================================================= */
 let acikPanel = null;
 function paneliAc(id) { acikPanel = $(id); acikPanel.classList.add('ac'); }
-function paneliKapat() { if (acikPanel) acikPanel.classList.remove('ac'); acikPanel = null; window.aracKapandi?.(); }
+function paneliKapat() { if (acikPanel) acikPanel.classList.remove('ac'); acikPanel = null; window.aracKapandi?.(); if (!$('s-plan').hidden) planCiz(); }
 document.querySelectorAll('.panel').forEach(p => p.addEventListener('click', e => {
   if (e.target === p || e.target.closest('[data-kapat]')) paneliKapat();
 }));
@@ -538,31 +594,42 @@ $('pusulaAc').addEventListener('click', async () => {
 });
 $('pusulaBtn').addEventListener('click', () => { paneliAc('pusulaPanel'); pusulaCiz(); });
 
-/* --- çekim planlayıcı: 7 gün --- */
+/* --- çekim planlayıcı: 7 gün (Planla sekmesi) --- */
 function planCiz() {
   const yer = aktifYer(), bugun = parca(new Date());
-  $('planYer').innerHTML = `<b>${esc(yer.ad)}</b> · saatler yerel saatle` + (HAVA && HAVA.key === havaKey(yer) ? ` · tahmin ${sure(Date.now() - HAVA.t)} önce alındı` : ' · hava tahmini yok');
+  $('planYerAd').textContent = yer.ad;
+  $('planYer').innerHTML = 'Saatler konumun yerel saati' + (HAVA && HAVA.key === havaKey(yer) ? ` · tahmin ${sure(Date.now() - HAVA.t)} önce alındı` : navigator.onLine ? ' · hava yükleniyor…' : ' · hava tahmini yok (internet)');
   const gunAd = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  const AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
   let html = '';
   for (let k = 0; k < 7; k++) {
     const ogle = yerelden(bugun.y, bugun.m, bugun.g + k, 12, 0), p = parca(ogle), E = gunEgrisi(ogle, yer);
-    const gAd = k === 0 ? 'Bugün' : k === 1 ? 'Yarın' : gunAd[new Date(Date.UTC(p.y, p.m, p.g)).getUTCDay()];
-    const kutu = (ad, bas, ref) => {
-      if (!bas) return `<button disabled>${ad}<br>–</button>`;
-      const w = havaAn(ref || bas);
-      const hv = w ? `bulut %${Math.round(w.bulut)}${w.hamle >= 38 ? ' · rüzgâr!' : ''}${yagisli(w) ? ' · yağış' : ''}` : '';
-      return `<button data-plan="${tarihYaz(p)}|${hm(bas)}">${ad} <b>${hm(bas)}</b><br>${hv}</button>`;
+    const gAd = gunAd[new Date(Date.UTC(p.y, p.m, p.g)).getUTCDay()];
+    const kutu = (ad, bas, bit, cls, gunbatimi) => {
+      if (!bas || !bit) return `<button disabled><small>${ad}</small><b>–</b></button>`;
+      const w = havaAn(new Date((bas.getTime() + bit.getTime()) / 2));
+      let hv = '', rz = '';
+      if (w) {
+        hv = `<span>bulut %${Math.round(w.bulut)}</span><span>rüzgâr ${Math.round(w.ruzgar)}</span>`;
+        if (w.hamle >= 38) rz = '<i class="r k">RÜZGÂR</i>';
+        else if (yagisli(w)) rz = '<i class="r u">YAĞIŞ</i>';
+        else if (gunbatimi && w.bulut >= 25 && w.bulut <= 70) rz = '<i class="r iyi">RENKLİ</i>';
+        else if (w.bulut < 25) rz = '<i class="r iyi">AÇIK</i>';
+      }
+      return `<button class="${cls}" data-plan="${tarihYaz(p)}|${hm(bas)}"><small>${ad}</small><b>${hm(bas)}–${hm(bit)}</b>${hv}${rz}</button>`;
     };
-    html += `<div class="gun"><b>${gAd} · ${p.g}.${iki(p.m + 1)}</b><div class="iki">${kutu('Sabah', E.sabahAltinBas, E.dogus)}${kutu('Akşam', E.aksamAltinBas, E.batis)}</div></div>`;
+    html += `<div class="gun"><b>${p.g} ${AY[p.m]} ${gAd}<small>${k === 0 ? 'Bugün' : k === 1 ? 'Yarın' : ''}</small></b><div class="uc">`
+      + kutu('Sabah altın', E.sabahAltinBas, E.sabahAltinBit, '', true)
+      + kutu('Akşam altın', E.aksamAltinBas, E.aksamAltinBit, '', true)
+      + kutu('Mavi saat', E.aksamAltinBit, E.aksamMaviBit, 'm', false) + '</div></div>';
   }
   $('planListe').innerHTML = html;
 }
 $('planListe').addEventListener('click', e => {
   const b = e.target.closest('[data-plan]'); if (!b) return;
   const [t, s] = b.dataset.plan.split('|');
-  S.tarih = t; S.saat = s; S.isik = null; kaydet(); paneliKapat(); ciz(); scrollTo({ top: 0, behavior: 'smooth' });
+  S.tarih = t; S.saat = s; S.isik = null; kaydet(); ciz(); location.hash = '#cekim';
 });
-$('planBtn').addEventListener('click', () => { planCiz(); paneliAc('planPanel'); havaAl(); });
 
 /* =========================================================
    DRONE HAREKETLERİ · kumanda (Mod 2) + animasyon
@@ -689,7 +756,7 @@ function hareketAc(id) {
     <defs><clipPath id="gok"><rect width="320" height="${m.gor === 'yan' ? 130 : 150}"/></clipPath></defs>
     <path class="kon" clip-path="url(#gok)"/><text x="8" y="16" class="gt">${m.gor === 'yan' ? 'YANDAN GÖRÜNÜM' : 'ÜSTTEN GÖRÜNÜM'}</text>${m.sahne}
     ${m.tekne ? '<g class="tekne"><path class="ko" d="M-16 -6H8L16 0L8 6H-16Z"/><path class="iz" d="M-20 -3H-34M-20 3H-34"/></g>' : ''}
-    ${droneSekil(m.gor)}</svg><div class="hfaz"></div>`;
+    ${droneSekil(m.gor)}</svg><div class="hfaz"></div><button class="ekle" data-listeye="Drone · ${m.ad.replace(/"/g, '')}">+ Çekim listeme ekle</button>`;
   const sv = d.querySelector('.sahne'), dr = sv.querySelector('.dr'), kon = sv.querySelector('.kon'), tk = sv.querySelector('.tekne'), fz = d.querySelector('.hfaz');
   const tut = { L: el.querySelector('[data-c=L]'), R: el.querySelector('[data-c=R]') }, teker = el.querySelector('.tk');
   const BEK = 1300, HAR = 5200, SON = 1300, TUR = BEK + HAR + SON + 400, t0 = performance.now();
@@ -717,9 +784,13 @@ function hareketKapat() { if (hAcik) hareketAc(hAcik); }
 $('hareketler').addEventListener('click', e => {
   const s = e.target.closest('[data-hs]');
   if (s) { if (s.dataset.hs !== hSekme) { hareketKapat(); hSekme = s.dataset.hs; hareketlerCiz(); } return; }
+  const le = e.target.closest('[data-listeye]');
+  if (le) { listeEkle(le.dataset.listeye); le.textContent = '✓ Listede'; le.classList.add('ok'); return; }
   const b = e.target.closest('[data-h]'); if (b) hareketAc(b.dataset.h);
 });
 document.querySelector('main').addEventListener('click', e => {
+  if (e.target.closest('#kaydetBtn')) { ayarKaydet(); return; }
+  if (e.target.closest('[data-yerac]')) { $('yerBtn').click(); return; }
   const b = e.target.closest('[data-k]'); if (!b) return;
   S[b.dataset.k] = b.dataset.v;
   kaydet(); ciz();
@@ -734,6 +805,96 @@ $('paylasBtn').addEventListener('click', async () => {
   catch (err) { $('paylasNot').textContent = url; }
 });
 
+/* =========================================================
+   GÖRSELLER, KONU KARTLARI
+   ========================================================= */
+/* eklenen fotoğraflar: dosya gelince adını buraya yaz */
+const GORSEL = new Set(['faz-gece', 'faz-mavi', 'faz-altin', 'faz-gunduz', 'konu-portre', 'konu-sokak', 'konu-manzara', 'konu-detay']);
+const IK = {
+  bulut: '<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6.1 9.5 4.3 4.3 0 0 0 7 18z"/></svg>',
+  sic: '<svg viewBox="0 0 24 24"><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/></svg>',
+  ruzgar: '<svg viewBox="0 0 24 24"><path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7"/></svg>',
+  nem: '<svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>',
+  yer: '<svg viewBox="0 0 24 24"><path d="M6 4h12v17l-6-4-6 4z"/></svg>',
+  tik: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+};
+const KONU_KEY = ['konuF', 'konuV', 'iKonu'];
+const KONU_RESIM = { portre: 'portre', sokak: 'sokak', manzara: 'manzara', detay: 'detay', tek: 'portre', ortam: 'sokak', genis: 'manzara' };
+const KONU_RENK = { portre: '#5a3a3f,#2a1c22', sokak: '#3f4a5a,#1e232c', manzara: '#2f5a5a,#18282c', detay: '#5a4a32,#2a2218' };
+const KONU_IK = {
+  portre: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  sokak: '<path d="M4 21V9l5-4 5 4v12M14 21V12h6v9M7 13h4M7 17h4"/>',
+  manzara: '<path d="M2 19l6-8 4 5 3-3 7 6z"/><circle cx="17" cy="7" r="2.5"/>',
+  detay: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M11 8v6M8 11h6"/>'
+};
+function konuKart(k, x) {
+  const ad = KONU_RESIM[x.id] || 'portre', var_ = GORSEL.has('konu-' + ad);
+  const kisa = x.ad.split(' · ')[0];
+  return `<button data-k="${k}" data-v="${x.id}" class="${x.id === S[k] ? 'on' : ''}${var_ ? ' resim' : ''}" style="--kg:linear-gradient(160deg,${KONU_RENK[ad]})${var_ ? `;--kimg:url(konu-${ad}.jpg)` : ''}" aria-label="${esc(x.ad)}">`
+    + `<i class="tik">${IK.tik}</i><span class="ik"><svg viewBox="0 0 24 24">${KONU_IK[ad]}</svg></span><span>${esc(kisa)}</span></button>`;
+}
+
+/* =========================================================
+   SEKMELER
+   ========================================================= */
+const SEKMELER = ['cekim', 'plan', 'hareket', 'liste'];
+function sekmeGoster() {
+  const h = location.hash.slice(1), s = SEKMELER.includes(h) ? h : 'cekim';
+  SEKMELER.forEach(x => { $('s-' + x).hidden = x !== s; });
+  document.querySelectorAll('#tabbar a').forEach(a => { a.classList.toggle('on', a.dataset.t === s); if (a.dataset.t === s) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (s !== 'hareket') hareketKapat();
+  if (s === 'plan') { planCiz(); havaAl(); }
+  if (s === 'liste') listeCiz();
+  if (s === 'cekim') egriCiz();
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', sekmeGoster);
+$('arBtn').addEventListener('click', () => $('arAc').click());
+
+/* =========================================================
+   ÇEKİM LİSTESİ VE KAYITLI AYARLAR
+   ========================================================= */
+let SONUC = null;
+const oku = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let LISTE = oku('cekim:liste', []), KAYIT = oku('cekim:kayit', []);
+const HAZIR = ['Açılış · geniş plan', 'Yer tanıtımı · orta plan', 'Detay · doku, tabela, el', 'İnsan · çevresiyle birlikte', 'Hareket · yandan kayma ya da takip', 'Kapanış · gün batımı ya da geri çekilme'];
+const yeniId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function listeEkle(ad) { ad = ad.trim(); if (!ad) return; LISTE.push({ id: yeniId(), ad, ok: false }); yaz('cekim:liste', LISTE); }
+function listeCiz() {
+  const biten = LISTE.filter(x => x.ok).length;
+  $('listeSay').textContent = `${biten} / ${LISTE.length}`;
+  $('listeYer').innerHTML = `<b>${esc(aktifYer().ad)}</b> · dokun, işaretle · Hareketler'den de eklenir`;
+  $('cListe').innerHTML = LISTE.length
+    ? LISTE.map(x => `<div class="cl${x.ok ? ' ok' : ''}"><button class="ch" data-li="${x.id}"><i class="kut">${IK.tik}</i><span>${esc(x.ad)}</span></button><button class="sil" data-lsil="${x.id}" aria-label="Sil">✕</button></div>`).join('')
+    : '<div class="bosk">Liste boş. Aşağıdan plan yaz ya da hazır listeyi ekle.</div>';
+  $('bitenBtn').hidden = !biten;
+  $('kListe').innerHTML = KAYIT.length
+    ? KAYIT.map(x => `<div class="cl"><button class="ch" data-ka="${x.id}"><span>${esc(x.baslik)}<small>${esc(x.ozet)}</small><small>${esc(x.alt)}</small></span></button><button class="sil" data-ksil="${x.id}" aria-label="Sil">✕</button></div>`).join('')
+    : '<div class="bosk">Çekim ekranındaki sonuç kartında <b>Kaydet</b>\'e bas, ayar burada durur.</div>';
+}
+const AYAR_KEY = ['cihaz', 'mod', 'konuF', 'konuV', 'mr', 'profil', 'dhiz', 'iKonu', 'iApp', 'iHiz', 'bmHiz', 'isik'];
+const CIHAZ_AD = { drone: 'Mini 3 Pro', kamera: 'A7 IV', iphone: 'iPhone 11' };
+function ayarKaydet() {
+  if (!SONUC || !S.cihaz) return;
+  const t = son.t, p = parca(t), duz = s => s.replace(/<[^>]+>/g, '');
+  const ayar = {}; AYAR_KEY.forEach(k => { ayar[k] = S[k]; });
+  ayar.isik = document.querySelector('#akis [data-k=isik].on')?.dataset.v || S.isik;
+  KAYIT.unshift({ id: yeniId(), baslik: `${CIHAZ_AD[S.cihaz]} · ${duz(SONUC.baslik)}`, ozet: SONUC.kutular.map(([a, d]) => `${a} ${duz(String(d))}`).join(' · '), alt: `${aktifYer().ad} · ${p.g}.${iki(p.m + 1)} ${hm(t)}`, ayar });
+  KAYIT = KAYIT.slice(0, 30); yaz('cekim:kayit', KAYIT);
+  const b = $('kaydetBtn'); b.classList.add('ok'); b.innerHTML = IK.tik; b.setAttribute('aria-label', 'Kaydedildi');
+}
+$('s-liste').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.li) { const x = LISTE.find(x => x.id === b.dataset.li); if (x) x.ok = !x.ok; yaz('cekim:liste', LISTE); listeCiz(); }
+  else if (b.dataset.lsil) { LISTE = LISTE.filter(x => x.id !== b.dataset.lsil); yaz('cekim:liste', LISTE); listeCiz(); }
+  else if (b.dataset.ksil) { KAYIT = KAYIT.filter(x => x.id !== b.dataset.ksil); yaz('cekim:kayit', KAYIT); listeCiz(); }
+  else if (b.dataset.ka) { const x = KAYIT.find(x => x.id === b.dataset.ka); if (x) { Object.assign(S, x.ayar); kaydet(); ciz(); location.hash = '#cekim'; } }
+  else if (b.id === 'hazirBtn') { HAZIR.forEach(listeEkle); listeCiz(); }
+  else if (b.id === 'bitenBtn') { LISTE = LISTE.filter(x => !x.ok); yaz('cekim:liste', LISTE); listeCiz(); }
+});
+$('listeForm').addEventListener('submit', e => { e.preventDefault(); listeEkle($('listeIn').value); $('listeIn').value = ''; listeCiz(); });
+
 /* araclar.js için köprü */
 window.CA = { get son() { return son; }, get S() { return S; }, aktifYer, gunes, hm, parca, yon, paneliAc, YON_KISA };
 
@@ -741,6 +902,7 @@ window.CA = { get son() { return son; }, get S() { return S; }, aktifYer, gunes,
 { const q = new URLSearchParams(location.search).get('cihaz'); if (['drone', 'kamera', 'iphone'].includes(q)) S.cihaz = q; }
 hareketlerCiz();
 ciz();
+sekmeGoster();
 if (S.yer === 'gps') gpsAl();
 havaAl();
 setInterval(() => { if (!S.tarih && !S.saat) ciz(); }, 60000);
