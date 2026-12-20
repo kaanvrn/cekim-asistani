@@ -124,7 +124,6 @@ const D_NORMAL_NOT = {
   mavi: 'Gök geçişi bantlaşabilir: <b>D-Cinelike</b> tercih et'
 };
 const KALKIS = ['Rüzgâr uygun', 'Düz, açık kalkış yeri · su ve tekne değil', 'Gimbal kapağı çıktı, <b>ND takılı</b>', 'Home point kaydedildi', 'Eve dönüş yüksekliği <b>60 m+</b>', '<b>Cine</b> mod', 'Netle, kayda bas · 2 kez dokun'];
-const HAREKET = ['Tek hareket, <b>yavaş ve sabit hız</b> · başta ve sonda 3 sn boşluk · 10–15 sn, 2–3 kez', '<b>Açılış</b> › <b>Tepeden</b> › <b>Orbit / Takip</b> › <b>Kapanış</b>', 'İleri itme · geri çekilme · açılma (reveal) · yükselme', 'Orbit ve yandan kayma: <b>etraf açık olsun</b>', 'Tepeden 90° · üstünden geçme · gökten aşağı eğme (+60°)'];
 
 /* --- iPhone 11 (geniş 26mm f/1.8 · ultra geniş 13mm f/2.4) --- */
 const I_FOTO = [
@@ -250,10 +249,13 @@ function ciz() {
 
   /* cihaz ve akış */
   const c = S.cihaz;
+  document.documentElement.dataset.cihaz = c || '';
   document.documentElement.dataset.mod = c === 'drone' ? 'drone' : c === 'iphone' ? 'iphone' : c === 'kamera' ? S.mod : '';
   document.querySelectorAll('#cihazlar button').forEach(b => b.classList.toggle('on', b.dataset.v === c));
   $('bos').hidden = !!c;
   $('sonuc').hidden = !c;
+  $('hareketler').hidden = c !== 'drone';
+  if (c !== 'drone') hareketKapat();
   if (!c) { $('akis').innerHTML = ''; $('ekler').innerHTML = ''; return; }
 
   const oto = otoIsik(F, w, c);
@@ -281,16 +283,25 @@ function ciz() {
   $('sonuc').innerHTML = `<h2>${r.baslik}</h2><div class="tanim">${r.tanim}</div>
     <div class="kutular">${r.kutular.map(([a, d]) => `<div class="kutu"><small>${a}</small><span class="${String(d).length > 6 ? 'uzun' : ''}">${d}</span></div>`).join('')}</div>
     <div class="sabit">${r.sabit.map(s => `<span>${s}</span>`).join('')}</div>
-    <ul class="notlar">${r.notlar.map(n => typeof n === 'string' ? `<li>${n}</li>` : `<li class="${n[0]}">${n[1]}</li>`).join('')}</ul>`;
+    <ul class="notlar">${r.notlar.map(n => typeof n === 'string' ? `<li>${n}</li>` : `<li class="${n[0]}">${n[1]}</li>`).join('')}</ul>
+    <div class="arac-link">${aracListesi(c).map(k => `<button data-arac="${k}">${ARAC_AD[k]}</button>`).join('')}</div>`;
 
   const ek = [];
-  if (c === 'drone') ek.push(['Kalkış öncesi', KALKIS], ['Hareketler · her lokasyonda bu set', HAREKET]);
+  if (c === 'drone') ek.push(['Kalkış öncesi', KALKIS]);
   if (c === 'kamera') ek.push(['Kurulum · bir kez kontrol et', KURULUM_KAMERA[S.mod]]);
   if (c === 'iphone') ek.push(['Kurulum · bir kez kontrol et', S.mod === 'foto' ? KURULUM_IPHONE.foto : KURULUM_IPHONE[S.iApp]]);
   const acik = [...document.querySelectorAll('#ekler details')].map(d => d.open);
   $('ekler').innerHTML = ek.map(([b, l], i) => `<details${acik[i] ? ' open' : ''}><summary>${b}</summary><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></details>`).join('');
 }
 
+const ARAC_AD = { enst: 'Neden ND?', diyafram: 'Diyafram farkı', nerede: 'Ayar nerede?', isik: 'Işık yönü' };
+function aracListesi(c) {
+  const video = S.mod === 'video';
+  if (c === 'drone') return ['enst', 'isik'];
+  if (c === 'kamera') return video ? ['enst', 'diyafram', 'nerede', 'isik'] : ['diyafram', 'nerede', 'isik'];
+  if (!video) return ['isik'];
+  return S.iApp === 'bm' ? ['enst', 'nerede', 'isik'] : ['enst', 'isik'];
+}
 function otoIsik(F, w, c) {
   let i = F.isik;
   if (i === 'gunes' && w && w.bulut >= 70) i = 'bulut';
@@ -478,7 +489,7 @@ $('gpsBtn').addEventListener('click', gpsAl);
    ========================================================= */
 let acikPanel = null;
 function paneliAc(id) { acikPanel = $(id); acikPanel.classList.add('ac'); }
-function paneliKapat() { if (acikPanel) acikPanel.classList.remove('ac'); acikPanel = null; }
+function paneliKapat() { if (acikPanel) acikPanel.classList.remove('ac'); acikPanel = null; window.aracKapandi?.(); }
 document.querySelectorAll('.panel').forEach(p => p.addEventListener('click', e => {
   if (e.target === p || e.target.closest('[data-kapat]')) paneliKapat();
 }));
@@ -554,8 +565,160 @@ $('planListe').addEventListener('click', e => {
 $('planBtn').addEventListener('click', () => { planCiz(); paneliAc('planPanel'); havaAl(); });
 
 /* =========================================================
+   DRONE HAREKETLERİ · kumanda (Mod 2) + animasyon
+   ========================================================= */
+/* hız profili: yavaş başla, sabit git, yavaş dur → v: çubuk ne kadar itili, p: yol */
+function seg(t, a, b) {
+  const u = Math.min(1, Math.max(0, (t - a) / (b - a))), r = .18;
+  const v = u <= 0 || u >= 1 ? 0 : u < r ? u / r : u > 1 - r ? (1 - u) / r : 1;
+  const yol = u < r ? u * u / (2 * r) : u > 1 - r ? (1 - r) - (1 - u) * (1 - u) / (2 * r) : u - r / 2;
+  return { v, p: yol / (1 - r) };
+}
+const ZEMIN = '<path class="zm" d="M0 130H320"/>';
+const HAREKETLER = [
+  { id: 'ileri', ad: 'İleri itme', tanim: 'Konuya doğru yavaşça yaklaş. En temel plan.', gor: 'yan', R: [0, -1],
+    sahne: ZEMIN + '<rect class="ko" x="262" y="78" width="26" height="52" rx="3"/><path class="ko" d="M270 92h10M270 106h10"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 40 + 150 * s.p, y: 72, a: 14, R: [0, -s.v] }; } },
+  { id: 'geri', ad: 'Geri çekilme', tanim: 'Konudan uzaklaşıp çevreyi aç. İyi kapanış.', gor: 'yan', R: [0, 1],
+    sahne: ZEMIN + '<rect class="ko" x="262" y="78" width="26" height="52" rx="3"/><path class="ko" d="M270 92h10M270 106h10"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 190 - 150 * s.p, y: 72, a: 14, R: [0, s.v] }; } },
+  { id: 'acilma', ad: 'Açılma', alt: 'reveal', tanim: 'Tepe, duvar ya da ağacın arkasından çıkıp manzarayı göster.', gor: 'yan', L: [0, -1], R: [0, -1],
+    sahne: ZEMIN + '<path class="uz" d="M200 130L245 70L275 100L300 62L320 84"/><circle class="gn" cx="282" cy="34" r="10"/><path class="ko" d="M95 130L150 48L190 130Z"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 40 + 105 * s.p, y: 112 - 82 * s.p, a: 8, L: [0, -s.v], R: [0, -s.v] }; } },
+  { id: 'yukselme', ad: 'Yükselme', tanim: 'Kamera sabit, dikey çık. Ön plan aşağı kayar, manzara açılır.', gor: 'yan', L: [0, -1],
+    sahne: ZEMIN + '<path class="uz" d="M210 130L250 76L280 104L304 70L320 86"/><path class="ko" d="M170 130V100M170 100c-12 0-14-20 0-26c14 6 12 26 0 26"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 90, y: 116 - 88 * s.p, a: 0, L: [0, -s.v] }; } },
+  { id: 'orbit', ad: 'Orbit', tanim: 'Konunun etrafında, <b>geniş ve yavaş.</b> Yan sensör yok, etraf açık olsun.', gor: 'ust', L: [1, 0], R: [-1, 0],
+    sahne: '<circle class="iz" cx="160" cy="75" r="54"/><rect class="ko" x="149" y="64" width="22" height="22" rx="3"/>',
+    f: t => { const s = seg(t, 0, 1), th = (90 + 270 * s.p) * Math.PI / 180; return { x: 160 + 54 * Math.cos(th), y: 75 + 54 * Math.sin(th), a: 90 + 270 * s.p + 180, L: [s.v, 0], R: [-s.v, 0] }; } },
+  { id: 'yandan', ad: 'Yandan kayma', alt: 'paralaks', tanim: 'Önde direk ya da palmiye varken yana kay. <b>Yan sensör yok.</b>', gor: 'ust', R: [1, 0],
+    sahne: '<path class="uz" d="M0 30L40 16L80 28L130 10L180 26L230 12L280 24L320 14"/><circle class="ko" cx="160" cy="80" r="7"/><path class="ko" d="M160 73v-9M153 80h-9M167 80h9"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 60 + 200 * s.p, y: 122, a: -90, R: [s.v, 0] }; } },
+  { id: 'tepeden', ad: 'Tepeden', alt: 'gimbal 90°', tanim: 'Marina ve tekne desenleri. Yükselme ya da yavaş dönüşle birleştir.', gor: 'yan', L: [0, -1], g: 1,
+    sahne: ZEMIN + '<path class="ko" d="M126 126h16M150 126h16M174 126h16M138 120h16M162 120h16"/>',
+    f: t => { const a = seg(t, 0, .32), b = seg(t, .4, 1); return { x: 160, y: 96 - 66 * b.p, a: 90 * a.p, L: [0, -b.v], g: a.v }; } },
+  { id: 'takip', ad: 'Takip', tanim: 'Gulet ya da tekneyi yandan / arkadan izle. Slow motion için elle.', gor: 'ust', R: [1, 0],
+    sahne: '<path class="iz" d="M0 48H320"/>',
+    tekne: 1, f: t => { const s = seg(t, 0, 1); return { x: 50 + 200 * s.p, y: 118, a: -90, R: [s.v, 0], bx: 50 + 200 * s.p, by: 48, ba: 0 }; } },
+  { id: 'ustunden', ad: 'Üstünden geçme', tanim: 'Konunun üstünden geç, gimbali yavaşça aşağı eğ.', gor: 'yan', R: [0, -1], g: 1,
+    sahne: ZEMIN + '<rect class="ko" x="146" y="96" width="28" height="34" rx="3"/>',
+    f: t => { const s = seg(t, 0, 1), g = seg(t, .25, .8); return { x: 30 + 250 * s.p, y: 40, a: 28 + 62 * g.p, R: [0, -s.v], g: g.v }; } },
+  { id: 'egme', ad: 'Yukarıdan aşağı eğme', tanim: 'Gökyüzüne bakarak başla, aşağı eğip manzarayı aç. <b>Gimbal +60°</b>', gor: 'yan', g: 1,
+    sahne: ZEMIN + '<path class="uz" d="M150 130L200 70L235 100L270 58L320 92"/><circle class="gn" cx="250" cy="26" r="9"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 70, y: 70, a: -60 + 82 * s.p, g: s.v }; } }
+];
+const HAREKET_KURAL = '<b>Tek hareket, yavaş ve sabit hız</b> · başta ve sonda 3 sn boşluk · 10–15 sn, 2–3 kez';
+
+const KISI = '<circle class="ko" cx="0" cy="-22" r="5"/><path class="ko" d="M0 -17V-6M-6 -12H6M0 -6L-5 0M0 -6L5 0"/>';
+const AKILLI = [
+  { grup: 'FocusTrack', grupNot: 'En fazla <b>4K 30p</b> · yan sensör yok' },
+  { id: 'poi', ad: 'POI', rozet: 'ÖNERİ', tanim: 'Noktanın etrafında sabit hızda döner. Elle bu kadar düzgün olmaz. Kale, değirmen.', gor: 'ust', oto: 1,
+    sahne: '<circle class="iz" cx="160" cy="75" r="56"/><path class="ko" d="M150 86V66l10-8 10 8v20Z"/>',
+    f: t => { const th = (90 + 360 * t) * Math.PI / 180; return { x: 160 + 56 * Math.cos(th), y: 75 + 56 * Math.sin(th), hx: 160, hy: 75 }; } },
+  { id: 'spot', ad: 'Spotlight', tanim: '<b>Sen uçarsın</b>, kamera konuya kilitli kalır. En güvenlisi.', gor: 'ust', R: [1, 0],
+    sahne: '<rect class="ko" x="150" y="34" width="20" height="20" rx="3"/><path class="iz" d="M30 116H290"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 40 + 240 * s.p, y: 116, hx: 160, hy: 44, R: [s.v, 0] }; } },
+  { id: 'active', ad: 'ActiveTrack', tanim: 'Konuyu kendisi takip eder. Açık deniz iyi, direkli marina riskli.', gor: 'ust', oto: 1, tekne: 1,
+    sahne: '<polyline class="iz" points="70.0,75.0 75.5,80.1 81.0,85.0 86.5,89.8 92.0,94.3 97.5,98.5 103.0,102.3 108.5,105.6 114.0,108.3 119.5,110.4 125.0,112.0 130.5,112.8 136.0,113.0 141.5,112.5 147.0,111.3 152.5,109.5 158.0,107.1 163.5,104.1 169.0,100.6 174.5,96.6 180.0,92.3 185.5,87.6 191.0,82.7 196.5,77.7 202.0,72.6 207.5,67.6 213.0,62.7 218.5,58.0 224.0,53.6 229.5,49.6 235.0,46.1 240.5,43.1 246.0,40.6 251.5,38.8 257.0,37.6 262.5,37.0 268.0,37.2 273.5,38.0 279.0,39.5 284.5,41.6 290.0,44.3"/>',
+    f: t => { const s = seg(t, 0, 1), u = s.p, k = 2 * Math.PI * .85;
+      const bx = 70 + 220 * u, by = 75 + 38 * Math.sin(u * k), ba = Math.atan2(38 * k * Math.cos(u * k), 220);
+      return { bx, by, ba: ba * 180 / Math.PI, x: bx - 60 * Math.cos(ba), y: by - 60 * Math.sin(ba), hx: bx, hy: by }; } },
+  { grup: 'QuickShots', grupNot: 'Hız hazır, biraz hızlı · <b>kendini çekerken ideal</b>' },
+  { id: 'dronie', ad: 'Dronie', tanim: 'Geri ve yukarı açılır.', gor: 'yan', oto: 1,
+    sahne: ZEMIN + `<g transform="translate(250 130)">${KISI}</g>`,
+    f: t => { const s = seg(t, 0, 1); return { x: 225 - 170 * s.p, y: 108 - 80 * s.p, hx: 250, hy: 112 }; } },
+  { id: 'rocket', ad: 'Rocket', tanim: 'Dik yükselir, kamera aşağı.', gor: 'yan', oto: 1,
+    sahne: ZEMIN + `<g transform="translate(160 130)">${KISI}</g>`,
+    f: t => { const s = seg(t, 0, 1); return { x: 160, y: 96 - 70 * s.p, a: 90 }; } },
+  { id: 'circle', ad: 'Circle', tanim: 'Etrafında çember. <b>Yana uçar, etraf açık olsun.</b>', gor: 'ust', oto: 1,
+    sahne: `<circle class="iz" cx="160" cy="75" r="50"/><circle class="ko" cx="160" cy="75" r="7"/>`,
+    f: t => { const s = seg(t, 0, 1), th = (90 + 360 * s.p) * Math.PI / 180; return { x: 160 + 50 * Math.cos(th), y: 75 + 50 * Math.sin(th), hx: 160, hy: 75 }; } },
+  { id: 'helix', ad: 'Helix', tanim: 'Dönerek yükselir ve uzaklaşır. <b>Yana uçar, etraf açık olsun.</b>', gor: 'ust', oto: 1,
+    sahne: '<path class="iz" d="M160 97A22 22 0 1 1 160 98M160 133A58 58 0 1 1 160 134"/><circle class="ko" cx="160" cy="75" r="7"/>',
+    f: t => { const s = seg(t, 0, 1), th = (90 + 360 * s.p) * Math.PI / 180, r = 20 + 38 * s.p; return { x: 160 + r * Math.cos(th), y: 75 + r * Math.sin(th), hx: 160, hy: 75, olcek: .8 + .5 * s.p }; } }
+];
+const AKILLI_KURAL = '<b>Kalite elle çekimle aynı</b>: sensör ve kayıt aynı, fark fps, hız ve yolda · ayarlar yukarıdaki gibi<br>Acil durumda kumandadaki <b>Duraklat</b> tuşu · ilk kullanımda dosyanın çözünürlüğüne bak';
+
+/* kumanda: sol çubuk yükseklik/dönüş, sağ çubuk ileri-geri/yana, sol üst teker gimbal (DJI Mod 2) */
+function ok(cx, cy, [dx, dy]) {
+  if (!dx && !dy) return '';
+  const ex = cx + 15 * dx, ey = cy + 15 * dy, px = -dy, py = dx;
+  return `<path class="ok" d="M${cx} ${cy}L${ex} ${ey}M${ex - 7 * dx + 6 * px} ${ey - 7 * dy + 6 * py}L${ex} ${ey}L${ex - 7 * dx - 6 * px} ${ey - 7 * dy - 6 * py}"/>`;
+}
+function kumanda(m) {
+  const L = m.L || [0, 0], R = m.R || [0, 0], c = (v, cx) => `<circle class="${v[0] || v[1] ? 'cb' : 'cb pasif'}" cx="${cx}" cy="55" r="22"/>`;
+  return `<svg class="kum" viewBox="0 0 170 92" aria-hidden="true"><rect class="gv" x="3" y="22" width="164" height="66" rx="20"/>
+    <rect class="${m.g ? 'tk' : 'tk pasif'}" x="20" y="3" width="34" height="14" rx="7"/>${m.g ? '<path class="ok" d="M66 2V18M60 12L66 18L72 12"/>' : ''}
+    ${c(L, 52)}${c(R, 118)}${ok(52, 55, L)}${ok(118, 55, R)}
+    <circle class="tut" data-c="L" cx="52" cy="55" r="6"/><circle class="tut" data-c="R" cx="118" cy="55" r="6"/></svg>`;
+}
+function droneSekil(gor) {
+  return gor === 'ust'
+    ? '<g class="dr"><path d="M-9 -9L9 9M-9 9L9 -9"/><circle cx="-9" cy="-9" r="5"/><circle cx="9" cy="-9" r="5"/><circle cx="-9" cy="9" r="5"/><circle cx="9" cy="9" r="5"/><rect x="-4" y="-4" width="8" height="8" rx="2" class="dolu"/></g>'
+    : '<g class="dr"><rect x="-9" y="-3" width="18" height="7" rx="3" class="dolu"/><path d="M-14 -8h10M4 -8h10M-9 -8v5M9 -8v5"/></g>';
+}
+function hSatir(m) {
+  const yan = m.oto ? '<span class="oto">OTOMATİK</span>' : kumanda(m);
+  return `<div class="hr" id="h-${m.id}"><button class="hbas" data-h="${m.id}" aria-expanded="false"><span><b>${m.ad}</b>${m.alt ? `<small>${m.alt}</small>` : ''}${m.rozet ? `<i class="rozet">${m.rozet}</i>` : ''}<em>${m.tanim}</em></span>${yan}</button><div class="hdetay" hidden></div></div>`;
+}
+let hSekme = 'elle';
+function hareketlerCiz() {
+  const elle = hSekme === 'elle';
+  $('hareketler').innerHTML = `<div class="etiket">HAREKETLER · dokun, nasıl yapıldığını gör</div>
+    <div class="seg hseg"><button data-hs="elle" class="${elle ? 'on' : ''}">Elle</button><button data-hs="akilli" class="${elle ? '' : 'on'}">Akıllı mod</button></div>
+    <p class="hkural">${elle ? HAREKET_KURAL : AKILLI_KURAL}</p>${elle ? '<div id="setSerit"></div>' : ''}`
+    + (elle ? HAREKETLER.map(hSatir).join('') : AKILLI.map(m => m.grup ? `<div class="hgrup"><b>${m.grup}</b> ${m.grupNot}</div>` : hSatir(m)).join(''))
+    + (elle ? '<p class="hnot">Kumanda <b>Mod 2</b> (DJI varsayılan): sol çubuk yükseklik ve dönüş, sağ çubuk ileri-geri ve yana · sol üstteki teker gimbal</p>' : '');
+  window.setCiz?.();
+}
+let hAcik = null, hRaf = 0;
+function hareketAc(id) {
+  cancelAnimationFrame(hRaf);
+  document.querySelectorAll('#hareketler .hr').forEach(el => {
+    const ac = el.id === 'h-' + id && hAcik !== id;
+    el.classList.toggle('acik', ac);
+    el.querySelector('.hbas').setAttribute('aria-expanded', ac);
+    const d = el.querySelector('.hdetay'); d.hidden = !ac; if (!ac) d.innerHTML = '';
+    el.querySelectorAll('.tut').forEach(k => { k.setAttribute('cx', k.dataset.c === 'L' ? 52 : 118); k.setAttribute('cy', 55); });
+    el.querySelector('.tk')?.classList.remove('on');
+  });
+  hAcik = hAcik === id ? null : id;
+  if (!hAcik) return;
+  const m = HAREKETLER.concat(AKILLI).find(x => x.id === id), el = $('h-' + id), d = el.querySelector('.hdetay');
+  d.innerHTML = `<svg class="sahne" viewBox="0 0 320 150" role="img" aria-label="${m.ad} animasyonu">
+    <defs><clipPath id="gok"><rect width="320" height="${m.gor === 'yan' ? 130 : 150}"/></clipPath></defs>
+    <path class="kon" clip-path="url(#gok)"/><text x="8" y="16" class="gt">${m.gor === 'yan' ? 'YANDAN GÖRÜNÜM' : 'ÜSTTEN GÖRÜNÜM'}</text>${m.sahne}
+    ${m.tekne ? '<g class="tekne"><path class="ko" d="M-16 -6H8L16 0L8 6H-16Z"/><path class="iz" d="M-20 -3H-34M-20 3H-34"/></g>' : ''}
+    ${droneSekil(m.gor)}</svg><div class="hfaz"></div>`;
+  const sv = d.querySelector('.sahne'), dr = sv.querySelector('.dr'), kon = sv.querySelector('.kon'), tk = sv.querySelector('.tekne'), fz = d.querySelector('.hfaz');
+  const tut = { L: el.querySelector('[data-c=L]'), R: el.querySelector('[data-c=R]') }, teker = el.querySelector('.tk');
+  const BEK = 1300, HAR = 5200, SON = 1300, TUR = BEK + HAR + SON + 400, t0 = performance.now();
+  const kare = now => {
+    const z = (now - t0) % TUR, t = z < BEK ? 0 : z < BEK + HAR ? (z - BEK) / HAR : 1, s = m.f(t);
+    const yaz = z < BEK ? (m.oto ? 'Başlat' : 'Bekle · 3 sn') : z < BEK + HAR ? (m.oto ? 'Drone kendisi uçuyor' : m.id === 'spot' ? 'Sen uçuyorsun · kamera konuya kilitli' : 'Hareket · yavaş, sabit') : 'Bekle · 3 sn';
+    if (fz.textContent !== yaz) fz.textContent = yaz;
+    sv.style.opacity = z > TUR - 400 ? (TUR - z) / 400 : z < 300 ? z / 300 : 1;
+    if (s.hx != null) s.a = Math.atan2(s.hy - s.y, s.hx - s.x) * 180 / Math.PI;
+    dr.setAttribute('transform', `translate(${s.x} ${s.y})${m.gor === 'ust' ? ` rotate(${s.a + 90})` : ''}${s.olcek ? ` scale(${s.olcek})` : ''}`);
+    const r = s.a * Math.PI / 180, uz = 150, ac = .34;
+    kon.setAttribute('d', `M${s.x} ${s.y}L${s.x + uz * Math.cos(r - ac)} ${s.y + uz * Math.sin(r - ac)}L${s.x + uz * Math.cos(r + ac)} ${s.y + uz * Math.sin(r + ac)}Z`);
+    if (tk) tk.setAttribute('transform', `translate(${s.bx} ${s.by}) rotate(${s.ba || 0})`);
+    for (const k of ['L', 'R']) { if (!tut[k]) continue; const v = s[k] || [0, 0]; tut[k].setAttribute('cx', (k === 'L' ? 52 : 118) + 14 * v[0]); tut[k].setAttribute('cy', 55 + 14 * v[1]); }
+    if (teker) teker.classList.toggle('on', (s.g || 0) > .05);
+    hRaf = requestAnimationFrame(kare);
+  };
+  hRaf = requestAnimationFrame(kare);
+}
+function hareketKapat() { if (hAcik) hareketAc(hAcik); }
+
+/* =========================================================
    SEÇİMLER, ZAMAN, PAYLAŞ
    ========================================================= */
+$('hareketler').addEventListener('click', e => {
+  const s = e.target.closest('[data-hs]');
+  if (s) { if (s.dataset.hs !== hSekme) { hareketKapat(); hSekme = s.dataset.hs; hareketlerCiz(); } return; }
+  const b = e.target.closest('[data-h]'); if (b) hareketAc(b.dataset.h);
+});
 document.querySelector('main').addEventListener('click', e => {
   const b = e.target.closest('[data-k]'); if (!b) return;
   S[b.dataset.k] = b.dataset.v;
@@ -571,7 +734,12 @@ $('paylasBtn').addEventListener('click', async () => {
   catch (err) { $('paylasNot').textContent = url; }
 });
 
+/* araclar.js için köprü */
+window.CA = { get son() { return son; }, get S() { return S; }, aktifYer, gunes, hm, parca, yon, paneliAc, YON_KISA };
+
 /* açılış */
+{ const q = new URLSearchParams(location.search).get('cihaz'); if (['drone', 'kamera', 'iphone'].includes(q)) S.cihaz = q; }
+hareketlerCiz();
 ciz();
 if (S.yer === 'gps') gpsAl();
 havaAl();

@@ -1,7 +1,7 @@
 /* Çevrimdışı çalışma: önce ağdan dener, internet yoksa son kaydedilen kopyayı açar.
    Dosya değiştiğinde SURUM'ü artır. */
-const SURUM = 'cekim-v1';
-const DOSYALAR = ['./', './index.html', './app.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const SURUM = 'cekim-v3';
+const DOSYALAR = ['./', './index.html', './app.js', './araclar.js', './manifest.webmanifest', './icon-180.png', './icon-512.png', 'arka-drone.jpg', 'arka-kamera.jpg', 'arka-iphone.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SURUM).then(c => c.addAll(DOSYALAR)));
