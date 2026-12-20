@@ -84,10 +84,14 @@ function diyaframAc() {
     <p class="ap" id="dNot"></p>
     <p class="ap gri">50mm, A7 IV. Arka plan konudan ~10 m uzakta varsayıldı.</p>`);
   let u = 1;
-  const kisi = s => {   /* yakınlığa göre kişi boyu */
-    const k = { 1: 2.3, 2: 1.35, 4: .7 }[s], y = 200;
-    return `<g transform="translate(160 ${y}) scale(${k})" fill="#0e1014" stroke="#e8e8e6" stroke-width="${2.2 / k}">
-      <circle cx="0" cy="-118" r="17"/><path d="M-12 -101h24l26 14 6 60-14 3-6-40v130h-15l-3-80-3 80h-15v-130l-6 40-14-3 6-60z"/></g>`;
+  /* figür: baş üstü y=0, ayak y=178 (≈1.75 m). Her kadraj figürün bir dilimini 200 px yüksekliğe sığdırır:
+     1 m baş-omuz ≈ 48 cm, 2 m bel üstü ≈ 96 cm, 4 m tam boy ≈ 1.9 m (50mm, tam kare) */
+  const KADRAJ = { 1: [-5, 46], 2: [-9, 95], 4: [-12, 190] };
+  const kisi = s => {
+    const [y0, y1] = KADRAJ[s], k = 200 / (y1 - y0);
+    return `<g transform="translate(160 ${-y0 * k}) scale(${k})" fill="#0e1014" stroke="#e8e8e6" stroke-width="${1.6 / k}" stroke-linejoin="round">
+      <path d="M-5 20L5 20L6 27L20 31Q27 33 28 40L31 90L25 92L22 50L20 97L21 178L10 178L2 104L-2 104L-10 178L-21 178L-20 97L-22 50L-25 92L-31 90L-28 40Q-27 33 -20 31L-6 27Z"/>
+      <ellipse cx="0" cy="11" rx="8.5" ry="10.5"/></g>`;
   };
   const ciz = () => {
     const N = FS[$('dIn').value], U = UZAK[u], s = U.m;
