@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Çekim asistanı</title>
+<meta name="description" content="Konuma ve saate göre drone, kamera ve iPhone çekim ayarları: altın saat, ND, beyaz dengesi, hava durumu, güneş pusulası.">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Çekim">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--k:#14171b;--k2:#1a1d22;--cizgi:#2a2e34;--ink:#f2f2f0;--gri:#8a8f96;--acik:#c9cdd2;--a:#ffc46b;--altin:#ffc46b;--mavi:#6f8dff;--uyari:#ffb38f;--kirmizi:#ff6b6b}
+:root[data-mod=foto]{--a:#7ee08a}
+:root[data-mod=video]{--a:#7cc4ff}
+:root[data-mod=drone]{--a:#c58bff}
+:root[data-mod=iphone]{--a:#ff8fb1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next",Avenir,"Segoe UI",Roboto,system-ui,sans-serif;font-weight:500;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(28px,env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--altin);outline-offset:2px}
+[hidden]{display:none!important}
+.satir{display:flex;gap:8px;align-items:center}
+.ust{justify-content:space-between}
+.yer{display:flex;align-items:center;gap:8px;background:var(--k);border:0;border-radius:14px;padding:8px 14px;min-height:44px;font-weight:700;max-width:62%}
+.yer span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yer svg{flex:none}
+.yer.gps svg{color:var(--altin)}
+.hava{font-size:14px;color:var(--acik);text-align:right;line-height:1.3}
+.hava b{color:#fff}
+.hava .u{color:var(--uyari)}
+.zaman{margin-top:8px}
+.zaman input{background:var(--k);border:0;border-radius:14px;padding:8px 10px;min-height:44px;font-size:16px;flex:1;width:0}
+.zaman button{background:var(--k);border:0;border-radius:14px;min-height:44px;padding:0 14px;color:var(--gri);font-weight:700}
+.zaman button.on{color:var(--bg);background:var(--altin)}
+.faz{margin-top:16px}
+.faz h1{margin:0;font-size:clamp(34px,9vw,46px);line-height:1.05;font-weight:800;color:var(--fz,var(--ink))}
+.faz p{margin:6px 0 0;color:var(--acik);font-weight:400;font-size:16px}
+.faz p b{color:#fff;font-weight:700}
+#yay{display:block;width:100%;height:140px;margin-top:10px}
+.olay{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.olay div{background:var(--k);border-radius:12px;padding:8px 4px;text-align:center}
+.olay small{display:block;font-size:12px;color:var(--gri);line-height:1.2}
+.olay b{font-size:16px;font-weight:700}
+.olay .g b{color:var(--altin)}.olay .m b{color:var(--mavi)}
+.araclar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.araclar button{background:var(--k);border:0;border-radius:14px;min-height:48px;font-weight:700;color:var(--acik);display:flex;align-items:center;justify-content:center;gap:8px}
+.etiket{font-size:12px;color:var(--gri);font-weight:700;letter-spacing:.8px;margin:20px 0 8px}
+.cihazlar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--k);border-radius:18px;padding:6px}
+.cihazlar button{border:0;background:none;border-radius:13px;min-height:64px;font-size:19px;font-weight:800;color:var(--gri);line-height:1.1}
+.cihazlar button small{display:block;font-size:12px;font-weight:500;margin-top:3px;opacity:.8}
+.cihazlar button.on{background:var(--a);color:var(--bg)}
+.bos{margin-top:16px;color:var(--gri);text-align:center}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--k);border-radius:16px;padding:4px;margin-top:16px}
+.seg button{border:0;background:none;border-radius:12px;min-height:46px;font-size:17px;font-weight:700;color:var(--gri)}
+.seg button.on{background:var(--a);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:2px solid var(--cizgi);background:none;border-radius:999px;min-height:44px;padding:6px 15px;font-size:16px;font-weight:700;color:var(--acik)}
+.chips button.on{border-color:var(--a);background:var(--a);color:var(--bg)}
+.chips .oneri{font-size:12px;color:var(--altin);margin-left:6px}
+.chips button.on .oneri{color:var(--bg)}
+.sonuc{margin-top:20px;background:var(--k);border-radius:24px;padding:18px;border-left:10px solid var(--a)}
+.sonuc h2{margin:0;font-size:23px;font-weight:800;color:var(--a);line-height:1.15}
+.sonuc .tanim{color:var(--gri);font-size:15px;margin-top:2px}
+.kutular{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.kutu{background:var(--bg);border-radius:14px;padding:8px 8px 6px}
+.kutu small{display:block;font-size:11px;color:var(--gri);font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.kutu span{display:block;font-size:clamp(19px,5.4vw,29px);font-weight:800;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kutu span.uzun{font-size:clamp(15px,4.2vw,21px);line-height:1.55}
+.sabit{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px}
+.sabit span{background:var(--k2);border-radius:10px;padding:4px 10px;font-size:14px;color:var(--acik)}
+.notlar{list-style:none;margin:12px 0 0;padding:0}
+.notlar li{padding-top:8px;margin-top:8px;font-size:15.5px;color:var(--acik);border-top:1px solid var(--cizgi)}
+.notlar li b{color:#fff}
+.notlar li.u{color:var(--uyari)}
+.notlar li.k{color:var(--kirmizi)}
+details{margin-top:12px;background:var(--k);border-radius:18px;padding:2px 16px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--acik)}
+details ul{margin:0 0 12px;padding-left:18px;color:var(--acik)}
+details li{margin:6px 0}details li b{color:#fff}
+footer{margin-top:28px;text-align:center;color:var(--gri);font-size:13px}
+footer button{background:var(--k);border:0;border-radius:14px;min-height:48px;padding:0 22px;font-weight:700;color:var(--acik)}
+footer p{margin:12px 0 0}
+.imza{margin-top:14px;color:#5d6268;font-weight:700;letter-spacing:5px;font-size:11px}
+/* paneller */
+.panel{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.panel.ac{display:flex}
+.panel>div{background:#111418;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:18px 16px max(20px,env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+.panel h3{margin:0 0 12px;font-size:22px;display:flex;justify-content:space-between;align-items:center}
+.panel h3 button{background:var(--k);border:0;border-radius:12px;min-height:40px;padding:0 14px;font-size:15px;color:var(--acik)}
+.panel p{color:var(--gri);font-size:14px;margin:8px 0}
+.liste{display:grid;gap:6px}
+.liste .s{display:flex;gap:6px}
+.liste button.sec{flex:1;text-align:left;border:0;background:var(--k);border-radius:12px;min-height:50px;padding:8px 14px;font-weight:700}
+.liste button.sec small{display:block;color:var(--gri);font-weight:400;font-size:13px}
+.liste button.sec.on{outline:2px solid var(--altin)}
+.liste button.sil{border:0;background:var(--k);border-radius:12px;width:48px;color:var(--gri)}
+.girdi{background:var(--k);border:2px solid var(--cizgi);border-radius:12px;min-height:48px;padding:8px 12px;font-size:16px;width:100%}
+.btn{border:0;border-radius:12px;min-height:48px;font-weight:700;background:var(--altin);color:var(--bg);width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.ikinci{background:var(--k);color:var(--acik)}
+.ara{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:14px}
+.ara .btn{width:auto;padding:0 16px}
+.hata{color:var(--uyari)!important}
+#pusula{display:block;width:min(300px,80vw);height:auto;margin:6px auto}
+.pnot{text-align:center}
+.pnot b{color:#fff}
+.plan{display:grid;gap:6px}
+.plan .gun{background:var(--k);border-radius:14px;padding:10px 12px}
+.plan .gun>b{display:block;font-size:15px}
+.plan .iki{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.plan .iki button{border:0;background:var(--bg);border-radius:10px;min-height:52px;text-align:left;padding:6px 10px;color:var(--acik);font-size:14px;line-height:1.25}
+.plan .iki button b{color:var(--altin);font-size:17px}
+@media(prefers-reduced-motion:no-preference){.chips button,.seg button,.cihazlar button{transition:background .15s,color .15s}}
+</style>
+</head>
+<body>
+<main>
+  <div class="satir ust">
+    <button class="yer" id="yerBtn" aria-label="Konum seç"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="yerAd">Konum</span></button>
+    <div class="hava" id="hava"></div>
+  </div>
+  <div class="satir zaman">
+    <input type="date" id="tarihIn" aria-label="Tarih">
+    <input type="time" id="saatIn" aria-label="Saat">
+    <button id="simdiBtn" class="on">Şimdi</button>
+  </div>
+
+  <section class="faz" id="faz">
+    <h1 id="fazAd">…</h1>
+    <p id="fazAlt"></p>
+  </section>
+  <svg id="yay" aria-label="Günün güneş eğrisi"></svg>
+  <div class="olay" id="olay"></div>
+
+  <div class="araclar">
+    <button id="pusulaBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Güneş pusulası</button>
+    <button id="planBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Çekim planla</button>
+  </div>
+
+  <div class="etiket">NE İLE ÇEKİYORSUN</div>
+  <div class="cihazlar" id="cihazlar">
+    <button data-k="cihaz" data-v="drone">Drone<small>DJI</small></button>
+    <button data-k="cihaz" data-v="kamera">Kamera<small>A7 IV · 50mm</small></button>
+    <button data-k="cihaz" data-v="iphone">iPhone<small>iPhone 11</small></button>
+  </div>
+  <p class="bos" id="bos">Önce ne ile çekeceğini seç.</p>
+
+  <div id="akis"></div>
+  <section class="sonuc" id="sonuc" hidden></section>
+  <div id="ekler"></div>
+
+  <footer>
+    <button id="paylasBtn">Uygulamayı paylaş</button>
+    <p id="paylasNot"></p>
+    <p>Hava: Open-Meteo · ayarlar başlangıç noktasıdır, ekrana ve histograma bak</p>
+    <div class="imza">KAAN VARAN</div>
+  </footer>
+</main>
+
+<div class="panel" id="yerPanel" role="dialog" aria-modal="true" aria-labelledby="yerBaslik">
+  <div>
+    <h3 id="yerBaslik">Konum <button data-kapat>Kapat</button></h3>
+    <button class="btn" id="gpsBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Konumumu kullan</button>
+    <p id="gpsDurum"></p>
+    <form class="ara" id="araForm">
+      <input class="girdi" id="araIn" placeholder="Yer ara: Bodrum, Uçhisar…" autocomplete="off" enterkeyhint="search">
+      <button class="btn" type="submit">Ara</button>
+    </form>
+    <div class="liste" id="araSonuc"></div>
+    <p>Kayıtlı yerler</p>
+    <div class="liste" id="yerListe"></div>
+    <p>Koordinatla ekle: Google Maps'te noktaya uzun bas, koordinatı kopyala.</p>
+    <form class="ara" id="koordForm">
+      <input class="girdi" id="koordIn" placeholder="41.0082, 28.9784" autocomplete="off" inputmode="decimal">
+      <button class="btn" type="submit">Ekle</button>
+    </form>
+    <p class="hata" id="koordHata"></p>
+  </div>
+</div>
+
+<div class="panel" id="pusulaPanel" role="dialog" aria-modal="true" aria-labelledby="pusulaBaslik">
+  <div>
+    <h3 id="pusulaBaslik">Güneş pusulası <button data-kapat>Kapat</button></h3>
+    <svg id="pusula" viewBox="0 0 300 300" aria-label="Güneş yönü pusulası"></svg>
+    <p class="pnot" id="pusulaNot"></p>
+    <button class="btn" id="pusulaAc">Telefonu çevirince dönsün</button>
+    <p class="pnot" id="pusulaDurum">Telefonu yere paralel tut. Ok, güneşin olduğu yönü gösterir.</p>
+  </div>
+</div>
+
+<div class="panel" id="planPanel" role="dialog" aria-modal="true" aria-labelledby="planBaslik">
+  <div>
+    <h3 id="planBaslik">Çekim planla <button data-kapat>Kapat</button></h3>
+    <p id="planYer"></p>
+    <div class="plan" id="planListe"></div>
+    <p>Bulut: %0–30 açık · %30–70 parçalı (gün batımı renkli olabilir) · %70+ kapalı. Bir saate dokun, uygulama o ana geçer.</p>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
