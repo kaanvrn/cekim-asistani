@@ -276,6 +276,7 @@ function ciz() {
   document.querySelectorAll('#cihazlar button').forEach(b => b.classList.toggle('on', b.dataset.v === c));
   $('bos').hidden = !!c;
   $('sonuc').hidden = !c;
+  ucusCiz(w, F, t);
   if (!c) { $('akis').innerHTML = ''; $('ekler').innerHTML = ''; return; }
 
   const oto = otoIsik(F, w, c);
@@ -347,6 +348,37 @@ function havaNotlari(w, c, isik) {
   if (w.sic != null && w.ciy != null && w.sic - w.ciy <= 2.5) n.push(['u', `Nem yüksek (%${Math.round(w.nem)}): <b>lens buğulanabilir</b> · sıcak arabadan çıkınca 10–15 dk bekle, bez yanında olsun`]);
   if (c === 'drone' && w.sic != null && w.sic <= 5) n.push(['u', `Hava <b>${Math.round(w.sic)}°C</b>: batarya hızlı düşer · cepte sıcak tut, kalkışta 1 dk alçakta beklet`]);
   return n;
+}
+
+/* --- uçuş durumu (Mini 3 Pro): en kötü kontrol kazanır --- */
+const UCUS = [{ ad: 'Uygun', renk: '#4ade80', ik: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' }, { ad: 'Dikkat', renk: '#ff9a3c', ik: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.01"/>' }, { ad: 'Uçma', renk: '#ff5a4f', ik: '<path d="M6 6l12 12M18 6L6 18"/>' }];
+function ucusDurumu(w, F) {
+  const k = []; // [seviye, kısa, açıklama]
+  if (w) {
+    const e = Math.round(w.hamle), r = Math.round(w.ruzgar);
+    k.push(w.hamle >= 38 ? [2, `Esinti ${e} km/sa`, `Ani esinti <b>${e} km/sa</b>: Mini 3 Pro sınırında (~38)`] : w.hamle >= 28 ? [1, `Esinti ${e} km/sa`, `Ani esinti <b>${e} km/sa</b>: yüksekte daha sert, dönüş bataryasını ayır`] : [0, `Esinti ${e}`, `Ani esinti <b>${e} km/sa</b>`]);
+    k.push(w.ruzgar >= 30 ? [2, `Rüzgâr ${r} km/sa`, `Ortalama rüzgâr <b>${r} km/sa</b>: drone rüzgâra karşı zor döner`] : w.ruzgar >= 20 ? [1, `Rüzgâr ${r} km/sa`, `Ortalama rüzgâr <b>${r} km/sa</b>: rüzgâra karşı dönüş uzun sürer`] : [0, `Rüzgâr ${r} km/sa`, `Ortalama rüzgâr <b>${r} km/sa</b>`]);
+    const y = w.yagis ?? 0, yag = w.kod >= 51 && w.kod !== 45 && w.kod !== 48;
+    k.push(yag || y >= 70 ? [2, yag ? havaAd(w.kod) : `Yağış %${y}`, `Hava <b>${havaAd(w.kod)}</b>, yağış ihtimali %${y}: drone suya dayanıksız`] : y >= 40 ? [1, `Yağış %${y}`, `Yağış ihtimali <b>%${y}</b>: hava değişebilir`] : [0, 'yağış yok', `Yağış ihtimali %${y}`]);
+    if (w.kod === 45 || w.kod === 48) k.push([1, 'sis', '<b>Sis</b>: görüş zayıf, drone\'u gözünle takip edemeyebilirsin']);
+    if (w.sic != null) { const s = Math.round(w.sic); k.push(w.sic < 0 || w.sic > 40 ? [2, `${s}°C`, `<b>${s}°C</b>: çalışma aralığı dışında (0–40°C)`] : w.sic <= 5 ? [1, `${s}°C`, `<b>${s}°C</b>: batarya hızlı düşer`] : [0, `${s}°C`, `Sıcaklık <b>${s}°C</b>`]); }
+  }
+  if (F.isik === 'gece') k.push([1, F.ad === 'Mavi saat' ? 'mavi saat' : 'gece', `<b>${F.ad}</b>: görüş ve engel algılama zayıf, alçak ve yakın uç`]);
+  const sev = k.length ? Math.max(...k.map(x => x[0])) : -1;
+  const kisa = sev > 0 ? k.filter(x => x[0] === sev).concat(k.filter(x => x[0] > 0 && x[0] < sev)).map(x => x[1]) : k.filter(x => !/^\d/.test(x[1])).map(x => x[1]);
+  return { sev, kisa: (w ? kisa : ['hava verisi yok']).slice(0, 3), kontrol: k };
+}
+function ucusCiz(w, F, t) {
+  const el = $('ucus');
+  el.hidden = S.cihaz !== 'drone';
+  if (el.hidden) return;
+  const d = ucusDurumu(w, F);
+  el.style.setProperty('--u', d.sev >= 0 ? UCUS[d.sev].renk : 'transparent');
+  el.setAttribute('aria-label', `Uçuş durumu: ${d.sev >= 0 ? UCUS[d.sev].ad : 'bilinmiyor'}. Ayrıntı için dokun`);
+  el.innerHTML = `<div class="bas"><span>Uçuş durumu · ${hm(t)}</span><span>Mini 3 Pro · ayrıntı ›</span></div>
+    <div class="ls">${UCUS.map((u, i) => `<span class="${i === d.sev ? 'on' : ''}"><svg viewBox="0 0 24 24">${u.ik}</svg>${u.ad}</span>`).join('')}</div>
+    <div class="nd">${d.kisa.map(x => `<span>${esc(x)}</span>`).join('')}</div>
+    <ul class="kl">${d.kontrol.map(([s, , a]) => `<li class="s${s}"><i>${['✓', '!', '✕'][s]}</i><span>${a}</span></li>`).join('')}<li class="dip">Sadece hava ve ışık · uçuş yasağı bölgeleri ve izinler için DJI Fly'a bak · sahada kumandanın rüzgâr uyarısı önce gelir</li></ul>`;
 }
 
 /* --- sonuç üreticileri --- */
@@ -813,6 +845,7 @@ $('hareketler').addEventListener('click', e => {
 document.querySelector('main').addEventListener('click', e => {
   if (e.target.closest('#kaydetBtn')) { ayarKaydet(); return; }
   if (e.target.closest('[data-yerac]')) { $('yerBtn').click(); return; }
+  const u = e.target.closest('#ucus'); if (u) { u.setAttribute('aria-expanded', u.getAttribute('aria-expanded') === 'true' ? 'false' : 'true'); return; }
   const b = e.target.closest('[data-k]'); if (!b) return;
   S[b.dataset.k] = b.dataset.v;
   if (b.dataset.k === 'konuF') S.hareket = (FOTO.find(x => x.id === S.konuF) || {}).d || 'sabit';
