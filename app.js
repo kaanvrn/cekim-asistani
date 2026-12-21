@@ -979,5 +979,13 @@ havaAl();
 setInterval(() => { if (!S.tarih && !S.saat) ciz(); }, 60000);
 addEventListener('online', () => havaAl(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { ciz(); havaAl(); } });
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  /* yeni sürüm: uygulamaya her dönüşte kontrol et, yeni sürüm devreye girince sayfayı bir kez yenile */
+  const ilkKontrol = !!navigator.serviceWorker.controller;
+  let yenilendi = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (ilkKontrol && !yenilendi) { yenilendi = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 }
