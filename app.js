@@ -243,7 +243,7 @@ function ciz() {
   $('hava').innerHTML = w
     ? `<span>${IK.bulut}<b>${esc(havaAd(w.kod))}</b> %${Math.round(w.bulut)}</span>`
       + (w.sic != null ? `<span>${IK.sic}<b>${Math.round(w.sic)}°C</b></span>` : '')
-      + `<span class="${w.hamle >= 38 ? 'k' : w.hamle >= 28 ? 'u' : ''}">${IK.ruzgar}<b>${Math.round(w.ruzgar)} km/s</b> · ani esinti ${Math.round(w.hamle)}</span>`
+      + `<span class="${w.hamle >= 38 ? 'k' : w.hamle >= 28 ? 'u' : ''}">${IK.ruzgar}Rüzgâr <b>${Math.round(w.ruzgar)} km/sa</b> · en sert esinti ${Math.round(w.hamle)}</span>`
       + (w.nem != null ? `<span>${IK.nem}<b>%${Math.round(w.nem)}</b></span>` : '')
       + (Date.now() - HAVA.t > 3 * 36e5 ? `<span class="eski">hava ${sure(Date.now() - HAVA.t).replace(/ \d+ dk$/, '')} önce${navigator.onLine ? '' : ' · internet yok'}</span>` : '')
     : `<span>${navigator.onLine ? 'hava yükleniyor…' : 'hava: internet yok'}</span>`;
@@ -339,8 +339,8 @@ function havaNotlari(w, c, isik) {
   const n = [];
   if (!w) return n;
   if (c === 'drone') {
-    if (w.hamle >= 38) n.push(['k', `Ani esinti <b>${Math.round(w.hamle)} km/s</b>: uçma ya da alçakta ve yakında kal`]);
-    else if (w.hamle >= 28) n.push(['u', `Ani esinti <b>${Math.round(w.hamle)} km/s</b>: yüksekte rüzgâr daha sert, dönüş bataryasını ayır`]);
+    if (w.hamle >= 38) n.push(['k', `Ani esintiler <b>${Math.round(w.hamle)} km/sa</b> olabilir: uçma ya da alçakta ve yakında kal`]);
+    else if (w.hamle >= 28) n.push(['u', `Ani esintiler <b>${Math.round(w.hamle)} km/sa</b> olabilir: yüksekte rüzgâr daha sert, dönüş bataryasını ayır`]);
   }
   if (yagisli(w)) n.push(['u', `Hava <b>${havaAd(w.kod)}</b>${w.yagis != null ? ` · yağış ihtimali %${w.yagis}` : ''}${c === 'drone' ? ' · drone ıslanmasın' : ''}`]);
   if (isik === 'altin' && w.bulut >= 85) n.push(['u', 'Gök kapalı: altın ışık zayıf olabilir, ekrana bak']);
