@@ -841,6 +841,17 @@ const SENARYO = [
   { id: 'insaat', ad: 'İnşaat ilerleme', uyari: 'Her ziyarette aynı nokta, yükseklik, yön ve saat · vinç ve çalışanların üstünden geçme',
     a: [['tepeden', 'Aynı nokta, aynı yükseklik'], ['yukselme', 'Aynı köşeden'], ['orbit', 'Ya da POI ile otomatik'], ['paralaks', 'Cephe boyunca'], ['yukgeri', 'Kapanış: çevre']] }
 ];
+/* elle hareketin akıllı mod karşılığı: [mod, artısı, dikkat] (Mini 3 Pro, kılavuz v1.6) */
+const AK_IP = {
+  orbit: ['POI', 'Sabit hızda döner, elle bu kadar düzgün olmaz', 'Yan sensör yok: etraf açık olsun'],
+  paralaks: ['Spotlight', 'Sen yana uç, kamera konuya kilitli kalır', ''],
+  takip: ['ActiveTrack · Trace', 'Konuyu arkadan kendisi izler', 'Slow 50p\'de çalışmaz: slow için elle'],
+  paralel: ['ActiveTrack · Parallel', 'Yanından sabit mesafede kendisi izler', 'Yan sensör yok: yol açık olsun'],
+  yukgeri: ['Dronie', 'Tek dokunuşla aynı hareket', 'Hızı hazır, elle daha yavaş olur'],
+  yorbit: ['Helix', 'Üç ekseni drone yapar', 'Dönerken uzaklaşır: sadece yükselsin istiyorsan elle']
+};
+const akIp = id => { const p = AK_IP[id]; return p ? `<div class="aip"><b>Akıllı mod: ${p[0]}</b> · ${p[1]}${p[2] ? `<em>${p[2]}</em>` : ''}</div>` : ''; };
+const AK_NOT = '<p class="hnot">Akıllı modlar 4K 48/50/60p\'de çalışmaz: slow için elle</p>';
 const hBul = id => HAREKETLER.concat(AKILLI).find(x => x.id === id);
 const hRenk = m => m.z == null ? OTO_RENK : ZR[m.z];
 let SEN_DURUM = (() => { try { return JSON.parse(localStorage.getItem('cekim:senaryo')) || {}; } catch (e) { return {}; } })();
@@ -849,7 +860,7 @@ const SAG = '<svg class="ok" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5"/></sv
 
 function hSatir(m) {
   const yan = m.oto ? '<span class="oto">OTOMATİK</span>' : kumanda(m);
-  return `<div class="hr${m.z != null ? ' z' : ''}" id="h-${m.id}" style="--c:${hRenk(m)}"><button class="hbas" data-h="${m.id}" aria-expanded="false"><span><b>${m.ad}</b>${m.alt ? `<small>${m.alt}</small>` : ''}${m.rozet ? `<i class="rozet">${m.rozet}</i>` : ''}<em>${m.tanim}</em></span>${yan}</button><div class="hdetay" hidden></div></div>`;
+  return `<div class="hr${m.z != null ? ' z' : ''}" id="h-${m.id}" style="--c:${hRenk(m)}"><button class="hbas" data-h="${m.id}" aria-expanded="false"><span><b>${m.ad}</b>${m.alt ? `<small>${m.alt}</small>` : ''}${m.rozet ? `<i class="rozet">${m.rozet}</i>` : ''}<em>${m.tanim}</em></span>${yan}</button>${akIp(m.id)}<div class="hdetay" hidden></div></div>`;
 }
 let hSekme = 'senaryo', hAlt = 'elle', hSen = null;
 const LEJ = `<div class="lej">${ZAD.map((a, i) => `<span><i style="background:${ZR[i]}"></i>${a}</span>`).join('')}</div>`;
@@ -872,7 +883,7 @@ function hareketlerCiz() {
   $('hareketler').innerHTML = seg + `<div class="seg hseg"><button data-ha="elle" class="${elle ? 'on' : ''}">Elle</button><button data-ha="akilli" class="${elle ? '' : 'on'}">Akıllı mod</button></div>
     <p class="hkural">${elle ? HAREKET_KURAL : AKILLI_KURAL}</p>${elle ? LEJ + '<div id="setSerit"></div>' : ''}`
     + (elle ? sirali.map(hSatir).join('') : AKILLI.map(m => m.grup ? `<div class="hgrup"><b>${m.grup}</b> ${m.grupNot}</div>` : hSatir(m)).join(''))
-    + (elle ? '<p class="hnot">Kumanda <b>Mod 2</b> (DJI varsayılan): sol çubuk yükseklik ve dönüş, sağ çubuk ileri-geri ve yana · sol üstteki teker gimbal</p>' : '');
+    + (elle ? AK_NOT + '<p class="hnot">Kumanda <b>Mod 2</b> (DJI varsayılan): sol çubuk yükseklik ve dönüş, sağ çubuk ileri-geri ve yana · sol üstteki teker gimbal</p>' : '');
   window.setCiz?.();
 }
 function senaryoCiz() {
@@ -885,9 +896,9 @@ function senaryoCiz() {
     + sn.a.map(([id, not], i) => {
       const m = hBul(id), ok = bitti.includes(id);
       return `<div class="adim${ok ? ' bitti' : i === sira ? ' sira' : ''}" style="--c:${hRenk(m)}"><span class="no">${i + 1}</span>
-        <div class="hr" id="h-${id}"><button class="hbas k" data-h="${id}" aria-expanded="false"><span class="bar"></span><span>${i === sira ? '<i class="sir">SIRADAKİ</i>' : ''}<b>${m.ad}</b><em>${not}${m.oto ? ' · otomatik' : ''}</em></span></button><button class="ck" data-adim="${id}" aria-pressed="${ok}" aria-label="${m.ad}: çekildi">${IK.tik}</button><div class="hdetay" hidden></div></div></div>`;
+        <div class="hr" id="h-${id}"><button class="hbas k" data-h="${id}" aria-expanded="false"><span class="bar"></span><span>${i === sira ? '<i class="sir">SIRADAKİ</i>' : ''}<b>${m.ad}</b><em>${not}${m.oto ? ' · otomatik' : ''}</em></span>${m.oto ? '' : kumanda(m)}</button><button class="ck" data-adim="${id}" aria-pressed="${ok}" aria-label="${m.ad}: çekildi">${IK.tik}</button>${akIp(id)}<div class="hdetay" hidden></div></div></div>`;
     }).join('')
-    + `<button class="sbtn" data-senliste>Çekim listeme ekle</button><p class="hnot">Plana dokun: nasıl yapıldığını gör · daireye dokun: çekildi</p>`;
+    + `<button class="sbtn" data-senliste>Çekim listeme ekle</button><p class="hnot">Plana dokun: nasıl yapıldığını gör · daireye dokun: çekildi</p>${AK_NOT}`;
 }
 let hAcik = null, hRaf = 0;
 function hareketAc(id) {
