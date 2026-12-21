@@ -226,7 +226,7 @@ const yagisli = w => w && (w.kod >= 51 || (w.yagis ?? 0) >= 60);
 /* =========================================================
    ÇİZİM
    ========================================================= */
-let son = null;
+let son = null, YORTA = null;
 function ciz() {
   const yer = aktifYer(), t = zaman(), g = gunes(t, yer.lat, yer.lng), E = gunEgrisi(t, yer), F = faz(g.alt), w = havaAn(t);
   const planli = !!(S.tarih || S.saat);
@@ -238,13 +238,16 @@ function ciz() {
   if (document.activeElement !== $('tarihIn')) $('tarihIn').value = tarihYaz(p);
   if (document.activeElement !== $('saatIn')) $('saatIn').value = `${iki(p.h)}:${iki(p.dk)}`;
   $('simdiBtn').classList.toggle('on', !planli);
+  $('simdiBtn').textContent = planli ? 'Şimdi' : `Şimdi · ${hm(t)}`;
+  { const y = parca(new Date(Date.now() + GUN)), yarin = planli && S.tarih === tarihYaz(y);
+    $('yarinBtn').classList.toggle('on', yarin); $('saatSecBtn').classList.toggle('on', planli && !yarin); }
 
   /* hava */
   $('hava').innerHTML = w
-    ? `<span>${IK.bulut}<b>${esc(havaAd(w.kod))}</b> %${Math.round(w.bulut)}</span>`
-      + (w.sic != null ? `<span>${IK.sic}<b>${Math.round(w.sic)}°C</b></span>` : '')
-      + `<span class="${w.hamle >= 38 ? 'k' : w.hamle >= 28 ? 'u' : ''}">${IK.ruzgar}Rüzgâr <b>${Math.round(w.ruzgar)} km/sa</b> · en sert esinti ${Math.round(w.hamle)}</span>`
-      + (w.nem != null ? `<span>${IK.nem}<b>%${Math.round(w.nem)}</b></span>` : '')
+    ? (w.sic != null ? `<span><b>${Math.round(w.sic)}°C</b></span>` : '')
+      + `<span>${esc(havaAd(w.kod))} %${Math.round(w.bulut)}</span>`
+      + `<span class="${w.hamle >= 38 ? 'k' : w.hamle >= 28 ? 'u' : ''}">rüzgâr <b>${Math.round(w.ruzgar)} km/sa</b></span>`
+      + (w.nem != null ? `<span>nem %${Math.round(w.nem)}</span>` : '')
       + (Date.now() - HAVA.t > 3 * 36e5 ? `<span class="eski">hava ${sure(Date.now() - HAVA.t).replace(/ \d+ dk$/, '')} önce${navigator.onLine ? '' : ' · internet yok'}</span>` : '')
     : `<span>${navigator.onLine ? 'hava yükleniyor…' : 'hava: internet yok'}</span>`;
   const hf = F.ad === 'Gece' ? 'gece' : F.ad === 'Mavi saat' ? 'mavi' : F.ad === 'Altın saat' ? 'altin' : 'gunduz';
@@ -260,13 +263,15 @@ function ciz() {
     [E.sabahAltinBit, 'Altın saat bitiyor'], [E.aksamAltinBas, 'Altın saat başlıyor'], [E.batis, 'Gün batıyor'],
     [E.aksamAltinBit, 'Mavi saat başlıyor'], [E.aksamMaviBit, 'Hava kararıyor']
   ].filter(x => x[0] && x[0] - t > 6e4).sort((a, b) => a[0] - b[0]);
-  const KISA = { 'Mavi saat başlıyor': 'Mavi saate', 'Altın saat başlıyor': 'Altın saate', 'Gün doğuyor': 'Doğuşa', 'Altın saat bitiyor': 'Altın saatin bitmesine', 'Gün batıyor': 'Batışa', 'Hava kararıyor': 'Karanlığa' };
-  /* kısa: sıradaki an + (gündüzse) güneşin yönü; tarih/saat zaten altta yazıyor */
-  const siradaki = olaylar[0] ? `${KISA[olaylar[0][1]] || olaylar[0][1]} <b>${sure(olaylar[0][0] - t)}</b>` : E.dogus ? `Yarın doğuş <b>${hm(E.dogus)}</b> civarı` : '';
-  const planEt = planli ? `<span class="planEt">Planlı · ${p.g}.${iki(p.m + 1)} ${hm(t)}</span>` : '';
-  $('fazAlt').innerHTML = planEt + [siradaki, g.alt > 0 ? `güneş ${yon(g.az)}, ${Math.round(g.alt)}° yukarıda` : ''].filter(Boolean).join(' · ');
+  const KISA = { 'Mavi saat başlıyor': 'mavi saat', 'Altın saat başlıyor': 'altın saat', 'Gün doğuyor': 'doğuş', 'Altın saat bitiyor': 'altın saat bitiyor', 'Gün batıyor': 'batış', 'Hava kararıyor': 'karanlık' };
+  /* yayın ortası: sıradaki an büyük, kalan süre altta; gündüzse güneşin yönü */
+  YORTA = olaylar[0] ? { s: hm(olaylar[0][0]), l: `${KISA[olaylar[0][1]] || olaylar[0][1]} · <b>${sure(olaylar[0][0] - t)} sonra</b>` }
+    : { s: hm(E.dogus), l: 'yarın doğuş civarı' };
+  YORTA.y = g.alt > 0 ? `güneş ${yon(g.az)}, ${Math.round(g.alt)}° yukarıda` : F.ad.toLowerCase();
+  $('fazAlt').innerHTML = planli ? `<span class="planEt">Planlı · ${p.g}.${iki(p.m + 1)} ${hm(t)}</span>` : '';
+  $('fazAlt').hidden = !planli;
   const o = (cls, ad, a) => `<div class="${cls}"><small>${ad}</small><b>${hm(a)}</b></div>`;
-  $('olay').innerHTML = o('', 'Doğuş', E.dogus) + o('g', 'Altın', E.aksamAltinBas) + o('', 'Batış', E.batis) + o('m', 'Mavi', E.aksamAltinBit);
+  $('olay').innerHTML = o('', 'Doğuş', E.dogus) + o('g', 'Altın saat', E.aksamAltinBas) + o('', 'Batış', E.batis) + o('m', 'Mavi saat', E.aksamAltinBit);
   egriCiz();
 
   /* cihaz ve akış */
@@ -309,8 +314,8 @@ function ciz() {
   r.notlar.unshift(...havaNotlari(w, c, isik));
   SONUC = r;
   $('sonuc').innerHTML = `<div class="shead"><div><h2>${r.baslik}</h2><div class="tanim">${r.tanim}</div></div><button class="kaydetBtn" id="kaydetBtn" aria-label="Ayarı kaydet" title="Kaydet">${IK.yer}</button></div>
-    <div class="kutular">${r.kutular.map(([a, d]) => `<div class="kutu"><small>${a}</small>${d === 'yok' ? `<span class="yok"><i></i><em>${a === 'ND' ? 'takma' : 'gerek yok'}</em></span>` : `<span class="${String(d).length > 6 ? 'uzun' : ''}">${d}</span>`}</div>`).join('')}</div>
-    <div class="sabit">${r.sabit.map(s => `<span>${s}</span>`).join('')}</div>
+    <div class="kutular">${r.kutular.map(([a, d]) => `<div class="kutu"><small>${KUTU_AD[a] || a}</small>${d === 'yok' ? `<span class="yok"><i></i><em>${a === 'ND' ? 'takma' : 'gerek yok'}</em></span>` : `<span class="${String(d).replace(/<[^>]+>/g, '').length > 8 ? 'uzun' : ''}">${d}</span>`}</div>`).join('')}</div>
+    <div class="sabit">${r.sabit.join('<i>/</i>')}</div>
     <ul class="notlar">${r.notlar.map(n => typeof n === 'string' ? `<li>${n}</li>` : `<li class="${n[0]}">${n[1]}</li>`).join('')}</ul>
     <div class="arac-link">${aracListesi(c).map(k => `<button data-arac="${k}">${ARAC_AD[k]}</button>`).join('')}</div>`;
 
@@ -322,6 +327,7 @@ function ciz() {
   $('ekler').innerHTML = ek.map(([b, l], i) => `<details${acik[i] ? ' open' : ''}><summary>${b}</summary><ul>${l.map(x => `<li>${x}</li>`).join('')}</ul></details>`).join('');
 }
 
+const KUTU_AD = { ND: 'ND filtre', WB: 'Beyaz dengesi', ENSTANTANE: 'Enstantane', 'DİYAFRAM': 'Diyafram', 'MIN. SS': 'En yavaş enstantane', 'FOCUS MODE': 'Odak modu', FORMAT: 'Format', POZLAMA: 'Pozlama', 'KİLİT': 'Kilit', MOD: 'Mod', LENS: 'Lens', MESAFE: 'Mesafe', IZGARA: 'Izgara' };
 const ARAC_AD = { enst: 'Neden ND?', diyafram: 'Diyafram farkı', nerede: 'Ayar nerede?', isik: 'Işık yönü' };
 function aracListesi(c) {
   const video = S.mod === 'video';
@@ -372,13 +378,24 @@ function ucusCiz(w, F, t) {
   const el = $('ucus');
   el.hidden = S.cihaz !== 'drone';
   if (el.hidden) return;
-  const d = ucusDurumu(w, F);
-  el.style.setProperty('--u', d.sev >= 0 ? UCUS[d.sev].renk : 'transparent');
+  const d = ucusDurumu(w, F), yer = aktifYer(), renk = d.sev >= 0 ? UCUS[d.sev].renk : 'var(--gri)';
+  /* önümüzdeki saatler: çubuk boyu en sert esinti, rengi o saatin durumu */
+  const saat0 = Math.floor(t.getTime() / 36e5) * 36e5, cub = [];
+  let degisim = null;
+  for (let k = 0; k < 6; k++) {
+    const z = new Date(saat0 + k * 36e5), wz = havaAn(z);
+    if (!wz) break;
+    const dz = ucusDurumu(wz, faz(gunes(z, yer.lat, yer.lng).alt));
+    if (k && dz.sev > d.sev && !degisim) degisim = [z, dz.sev];
+    cub.push(`<div style="--c:${UCUS[Math.max(0, dz.sev)].renk}"><i style="height:${Math.round(Math.min(46, 10 + wz.hamle * .8))}px"></i><span>${iki(parca(z).h)}</span></div>`);
+  }
+  const not = degisim ? ` · <b>${hm(degisim[0])}</b> sonrası ${degisim[1] === 2 ? 'uçmaya uygun değil' : 'dikkat'}` : '';
+  el.style.setProperty('--u', renk);
   el.setAttribute('aria-label', `Uçuş durumu: ${d.sev >= 0 ? UCUS[d.sev].ad : 'bilinmiyor'}. Ayrıntı için dokun`);
-  el.innerHTML = `<div class="bas"><span>Uçuş durumu · ${hm(t)}</span><span>Mini 3 Pro · ayrıntı ›</span></div>
-    <div class="ls">${UCUS.map((u, i) => `<span class="${i === d.sev ? 'on' : ''}"><svg viewBox="0 0 24 24">${u.ik}</svg>${u.ad}</span>`).join('')}</div>
-    <div class="nd">${d.kisa.map(x => `<span>${esc(x)}</span>`).join('')}</div>
-    <ul class="kl">${d.kontrol.map(([s, , a]) => `<li class="s${s}"><i>${['✓', '!', '✕'][s]}</i><span>${a}</span></li>`).join('')}<li class="dip">Sadece hava ve ışık · uçuş yasağı bölgeleri ve izinler için DJI Fly'a bak · sahada kumandanın rüzgâr uyarısı önce gelir</li></ul>`;
+  el.innerHTML = `<div class="bas"><span>Uçuş durumu · ${(S.tarih || S.saat) ? hm(t) : 'şimdi'}</span><span>ayrıntı ›</span></div>
+    <div class="ust"><span class="d"><i></i>${d.sev >= 0 ? UCUS[d.sev].ad : '–'}</span>${cub.length > 1 ? `<span class="cub" aria-hidden="true">${cub.join('')}</span>` : ''}</div>
+    <div class="nd">${d.kisa.map(esc).join(' · ')}${not}</div>
+    <ul class="kl">${d.kontrol.map(([s, , a]) => `<li class="s${s}"><i>${['✓', '!', '✕'][s]}</i><span>${a}</span></li>`).join('')}<li class="dip">Çubuklar: önümüzdeki saatlerin en sert esintisi · sadece hava ve ışık · uçuş yasağı bölgeleri ve izinler için DJI Fly'a bak · sahada kumandanın rüzgâr uyarısı önce gelir</li></ul>`;
 }
 
 /* --- sonuç üreticileri --- */
@@ -427,7 +444,7 @@ function droneSonuc(isik) {
   if (Hz.eksi && nd) n.push('Slow: ND <b>bir kademe az</b> · Premiere %50');
   if (P.id === 'normal') n.push(D_NORMAL_NOT[I.id]);
   n.push(P.kural + ' · histogram ve zebraya bak');
-  return { baslik: `${P.kisa} · ${I.ad}`, tanim: P.ad.split(' ').pop() + ' · ' + P.tanim, kutular: [['ND', nd ? `ND${2 ** (nd[0] - Hz.eksi)}–${2 ** (nd[1] - Hz.eksi)}` : 'yok'], ['WB', I.wb], ['ISO', I.iso]], sabit: [`4K · ${Hz.fps}`, Hz.ss, 'H.265', 'Manuel WB', 'Keskinlik −2', 'Premiere ' + Hz.pr], notlar: n };
+  return { baslik: `${P.kisa} · ${I.ad}`, tanim: P.ad.split(' ').pop() + ' · ' + P.tanim, kutular: [['ND', nd ? `ND${2 ** (nd[0] - Hz.eksi)}–${2 ** (nd[1] - Hz.eksi)}` : 'yok'], ['WB', I.wb], ['ISO', I.iso], ['ENSTANTANE', Hz.ss]], sabit: [`4K · ${Hz.fps}`, 'H.265', 'Manuel WB', 'Keskinlik −2', 'Premiere ' + Hz.pr], notlar: n };
 }
 function iFotoSonuc(isik) {
   const k = I_FOTO.find(x => x.id === S.iKonu) || I_FOTO[0], n = [k.not];
@@ -470,55 +487,44 @@ const FAZ_IK = {
 };
 const svg = $('yay');
 let yolAralik = null, surukle = false;
+/* güneş yayı: doğuştan batışa yarım daire; top güneşin günün neresinde olduğunu gösterir */
 function egriCiz() {
   if (!son) return;
-  const W = svg.clientWidth || 340, H = 120, ust = 22, alt = 16;
-  const { pts, E } = { pts: son.E.pts, E: son.E };
-  /* aralık: doğuştan 90 dk önce → batıştan 90 dk sonra (kutup günlerinde tüm gün) */
-  let t0 = E.dogus ? E.dogus.getTime() - 90 * 6e4 : son.E.bas, t1 = E.batis ? E.batis.getTime() + 90 * 6e4 : son.E.bas + GUN;
-  t0 = Math.max(t0, son.E.bas); t1 = Math.min(t1, son.E.bas + GUN);
-  yolAralik = { t0, t1, W };
-  const sec = pts.filter(p => p.t >= t0 && p.t <= t1);
-  const max = Math.max(8, ...sec.map(p => p.alt)), min = Math.min(-10, ...sec.map(p => p.alt));
-  const ufuk = H - alt - 26;
-  const y = a => a >= 0 ? ufuk - a / max * (ufuk - ust) : ufuk + (a / min) * 22;
-  const pd = 14, x = t => pd + (t - t0) / (t1 - t0) * (W - 2 * pd);
-  const yol = f => { let d = '', ac = false; sec.forEach(p => { if (f(p.alt)) { d += `${ac ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.alt).toFixed(1)}`; ac = true; } else ac = false; }); return d; };
-  const disari = !surukle && (son.t.getTime() < t0 || son.t.getTime() > t1);
-  const nt = Math.min(t1, Math.max(t0, son.t.getTime())), na = gunes(new Date(nt), son.yer.lat, son.yer.lng).alt;
-  const nx = x(nt), ny = y(na), renk = na > 6 ? '#ffd28a' : na > -4 ? '#ff9a3c' : na > -6 ? '#7d95ff' : '#9aa6ff';
-  const isaret = (t, ad) => t && t >= t0 && t <= t1 ? `<circle cx="${x(t)}" cy="${y(gunes(t, son.yer.lat, son.yer.lng).alt)}" r="3.5" fill="#fff" opacity=".8"/>` : '';
-  const etiket = surukle ? `<g transform="translate(${Math.min(W - 26, Math.max(26, nx))} ${Math.max(12, ny - 22)})"><rect x="-25" y="-12" width="50" height="22" rx="11" fill="#f4f4f4"/><text y="4" text-anchor="middle" font-size="12.5" font-weight="600" fill="#0b0b0c">${hm(new Date(nt))}</text></g>` : '';
+  const E = son.E, W = Math.max(260, svg.clientWidth || 330), r = Math.min(W / 2 - 14, 150), cx = W / 2, cy = r + 12, H = cy + 9;
+  const t0 = E.dogus ? E.dogus.getTime() : E.bas, t1 = E.batis ? E.batis.getTime() : E.bas + GUN;
+  yolAralik = { t0, t1, W, r, cx, cy };
+  const nokta = u => [cx - r * Math.cos(Math.PI * u), cy - r * Math.sin(Math.PI * u)];
+  const yay = (a, b) => { const [x1, y1] = nokta(a), [x2, y2] = nokta(b); return `M${x1.toFixed(1)} ${y1.toFixed(1)}A${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
+  const t = son.t.getTime(), u = (t - t0) / (t1 - t0), gunduz = u >= 0 && u <= 1, gece = !gunduz && !surukle;
+  const isaret = k => { if (!k) return ''; const v = (k - t0) / (t1 - t0); if (v <= 0 || v >= 1) return ''; const [x, y] = nokta(v); return `<circle cx="${x}" cy="${y}" r="2.6" fill="rgba(255,255,255,.55)"/>`; };
+  const [bx, by] = nokta(Math.min(1, Math.max(0, u)));
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('aria-valuetext', hm(new Date(nt)));
-  svg.innerHTML = `<defs><linearGradient id="yolG" x1="0" x2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset=".5" stop-color="#ffd28a"/><stop offset="1" stop-color="#ff7a2a"/></linearGradient></defs>
-    <line x1="0" x2="${W}" y1="${ufuk}" y2="${ufuk}" stroke="rgba(255,255,255,.35)" stroke-width="1.2" stroke-dasharray="4 5"/>
-    <path d="${yol(a => a <= 0.2)}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.6" stroke-dasharray="3 5"/>
-    <path d="${yol(a => a >= -0.2)}" fill="none" stroke="url(#yolG)" stroke-width="3" stroke-linecap="round"/>
-    ${isaret(E.dogus)}${isaret(E.aksamAltinBas)}${isaret(E.batis)}
-    ${disari ? '' : `<line x1="${nx}" x2="${nx}" y1="${ny}" y2="${ufuk}" stroke="${renk}" stroke-opacity=".35" stroke-width="1.2"/>
-    <circle cx="${nx}" cy="${ny}" r="${surukle ? 20 : 15}" fill="${renk}" opacity=".22"/>
-    <circle cx="${nx}" cy="${ny}" r="9" fill="${renk}" stroke="#fff" stroke-width="2.5"/>`}
-    ${etiket}
-    <text x="0" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)">${hm(new Date(t0))}</text>
-    <text x="${W}" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="end">${hm(new Date(t1))}</text>
-    <text x="${W / 2}" y="${H - 2}" font-size="11" fill="rgba(255,255,255,.5)" text-anchor="middle">${surukle ? '' : disari ? 'Gece · saat seçmek için yola dokun' : '← topu kaydır, saati değiştir →'}</text>`;
+  svg.setAttribute('aria-valuetext', hm(son.t));
+  svg.innerHTML = `<defs><linearGradient id="yayG" gradientUnits="userSpaceOnUse" x1="${cx - r}" x2="${cx + r}"><stop offset="0" stop-color="#ff7a2a" stop-opacity=".25"/><stop offset=".55" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ffd1a8"/></linearGradient></defs>
+    <path d="${yay(0, 1)}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="14" stroke-linecap="round"/>
+    ${gunduz && u > .002 ? `<path d="${yay(0, u)}" fill="none" stroke="url(#yayG)" stroke-width="14" stroke-linecap="round"/>` : ''}
+    ${isaret(E.sabahAltinBit)}${isaret(E.aksamAltinBas)}
+    ${gece ? '' : `<circle cx="${bx}" cy="${by}" r="${surukle ? 17 : 13}" fill="#f5efe9"/><circle cx="${bx}" cy="${by}" r="5" fill="#ff7a2a"/>`}`;
+  const Y = surukle ? { s: hm(son.t), l: son.F.ad, y: 'bırakınca o saate geçer' } : YORTA || { s: '', l: '' };
+  $('yorta').innerHTML = `<div class="s">${Y.s}</div><div class="l">${Y.l}</div><div class="y">${gece ? 'gece · saat için yaya dokun' : Y.y || ''}</div>`;
 }
-/* sürükleme: x → saat; önemli anlara 6 dk yakınsa oraya otur */
-let yolRaf = 0, yolX = 0;
-function yolSaat(clientX) {
+/* sürükleme: açı → saat (doğuş–batış); önemli anlara 6 dk yakınsa oraya otur */
+let yolRaf = 0, yolX = 0, yolY = 0;
+function yolSaat(clientX, clientY) {
   if (!yolAralik || !son) return;
-  const r = svg.getBoundingClientRect(), pd = 14 * r.width / yolAralik.W, u = Math.min(1, Math.max(0, (clientX - r.left - pd) / (r.width - 2 * pd)));
-  let t = yolAralik.t0 + u * (yolAralik.t1 - yolAralik.t0);
+  const A = yolAralik, b = svg.getBoundingClientRect(), k = b.width / A.W;
+  const dx = (clientX - b.left) / k - A.cx, dy = A.cy - (clientY - b.top) / k;
+  const ac = dy <= 0 ? (dx < 0 ? Math.PI : 0) : Math.atan2(dy, dx);
+  let t = A.t0 + (1 - ac / Math.PI) * (A.t1 - A.t0);
   const E = son.E;
-  for (const k of [E.dogus, E.sabahAltinBit, E.aksamAltinBas, E.batis, E.aksamAltinBit, E.aksamMaviBit]) if (k && Math.abs(k - t) < 6 * 6e4) { t = k.getTime(); break; }
+  for (const z of [E.dogus, E.sabahAltinBit, E.aksamAltinBas, E.batis]) if (z && Math.abs(z - t) < 6 * 6e4) { t = z.getTime(); break; }
   const p = parca(new Date(t));
   S.tarih = tarihYaz(p); S.saat = `${iki(p.h)}:${iki(p.dk)}`; S.isik = null;
   ciz();
 }
-svg.addEventListener('pointerdown', e => { surukle = true; svg.classList.add('tut'); svg.setPointerCapture(e.pointerId); yolSaat(e.clientX); });
-svg.addEventListener('pointermove', e => { if (!surukle) return; yolX = e.clientX; if (!yolRaf) yolRaf = requestAnimationFrame(() => { yolRaf = 0; yolSaat(yolX); }); });
-const yolBit = () => { if (!surukle) return; surukle = false; svg.classList.remove('tut'); kaydet(); egriCiz(); };
+svg.addEventListener('pointerdown', e => { surukle = true; svg.classList.add('tut'); svg.setPointerCapture(e.pointerId); yolSaat(e.clientX, e.clientY); });
+svg.addEventListener('pointermove', e => { if (!surukle) return; yolX = e.clientX; yolY = e.clientY; if (!yolRaf) yolRaf = requestAnimationFrame(() => { yolRaf = 0; yolSaat(yolX, yolY); }); });
+const yolBit = () => { if (!surukle) return; surukle = false; svg.classList.remove('tut'); kaydet(); ciz(); };
 svg.addEventListener('pointerup', yolBit); svg.addEventListener('pointercancel', yolBit);
 svg.addEventListener('keydown', e => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -697,36 +703,66 @@ function seg(t, a, b) {
 }
 const ZEMIN = '<path class="zm" d="M0 130H320"/>';
 const HAREKETLER = [
-  { id: 'ileri', ad: 'İleri itme', tanim: 'Konuya doğru yavaşça yaklaş. En temel plan.', gor: 'yan', R: [0, -1],
+  { id: 'ileri', z: 0, ad: 'İleri itme', tanim: 'Konuya doğru yavaşça yaklaş. En temel plan.', gor: 'yan', R: [0, -1],
     sahne: ZEMIN + '<rect class="ko" x="262" y="78" width="26" height="52" rx="3"/><path class="ko" d="M270 92h10M270 106h10"/>',
     f: t => { const s = seg(t, 0, 1); return { x: 40 + 150 * s.p, y: 72, a: 14, R: [0, -s.v] }; } },
-  { id: 'geri', ad: 'Geri çekilme', tanim: 'Konudan uzaklaşıp çevreyi aç. İyi kapanış.', gor: 'yan', R: [0, 1],
+  { id: 'geri', z: 0, ad: 'Geri çekilme', tanim: 'Konudan uzaklaşıp çevreyi aç. İyi kapanış.', gor: 'yan', R: [0, 1],
     sahne: ZEMIN + '<rect class="ko" x="262" y="78" width="26" height="52" rx="3"/><path class="ko" d="M270 92h10M270 106h10"/>',
     f: t => { const s = seg(t, 0, 1); return { x: 190 - 150 * s.p, y: 72, a: 14, R: [0, s.v] }; } },
-  { id: 'acilma', ad: 'Açılma', alt: 'reveal', tanim: 'Tepe, duvar ya da ağacın arkasından çıkıp manzarayı göster.', gor: 'yan', L: [0, -1], R: [0, -1],
+  { id: 'acilma', z: 1, ad: 'Açılma', alt: 'reveal', tanim: 'Tepe, duvar ya da ağacın arkasından çıkıp manzarayı göster.', gor: 'yan', L: [0, -1], R: [0, -1],
     sahne: ZEMIN + '<path class="uz" d="M200 130L245 70L275 100L300 62L320 84"/><circle class="gn" cx="282" cy="34" r="10"/><path class="ko" d="M95 130L150 48L190 130Z"/>',
     f: t => { const s = seg(t, 0, 1); return { x: 40 + 105 * s.p, y: 112 - 82 * s.p, a: 8, L: [0, -s.v], R: [0, -s.v] }; } },
-  { id: 'yukselme', ad: 'Yükselme', tanim: 'Kamera sabit, dikey çık. Ön plan aşağı kayar, manzara açılır.', gor: 'yan', L: [0, -1],
+  { id: 'yukselme', z: 0, ad: 'Yükselme', tanim: 'Kamera sabit, dikey çık. Ön plan aşağı kayar, manzara açılır.', gor: 'yan', L: [0, -1],
     sahne: ZEMIN + '<path class="uz" d="M210 130L250 76L280 104L304 70L320 86"/><path class="ko" d="M170 130V100M170 100c-12 0-14-20 0-26c14 6 12 26 0 26"/>',
     f: t => { const s = seg(t, 0, 1); return { x: 90, y: 116 - 88 * s.p, a: 0, L: [0, -s.v] }; } },
-  { id: 'orbit', ad: 'Orbit', tanim: 'Konunun etrafında, <b>geniş ve yavaş.</b> Yan sensör yok, etraf açık olsun.', gor: 'ust', L: [1, 0], R: [-1, 0],
+  { id: 'orbit', z: 1, ad: 'Orbit', tanim: 'Konunun etrafında, <b>geniş ve yavaş.</b> Yan sensör yok, etraf açık olsun.', gor: 'ust', L: [1, 0], R: [-1, 0],
     sahne: '<circle class="iz" cx="160" cy="75" r="54"/><rect class="ko" x="149" y="64" width="22" height="22" rx="3"/>',
     f: t => { const s = seg(t, 0, 1), th = (90 + 270 * s.p) * Math.PI / 180; return { x: 160 + 54 * Math.cos(th), y: 75 + 54 * Math.sin(th), a: 90 + 270 * s.p + 180, L: [s.v, 0], R: [-s.v, 0] }; } },
-  { id: 'yandan', ad: 'Yandan kayma', alt: 'paralaks', tanim: 'Önde direk ya da palmiye varken yana kay. <b>Yan sensör yok.</b>', gor: 'ust', R: [1, 0],
+  { id: 'yandan', z: 0, ad: 'Yandan kayma', tanim: 'Kamera önüne bakarken yana kay. Önde direk ya da palmiye varsa derinlik verir. <b>Yan sensör yok.</b>', gor: 'ust', R: [1, 0],
     sahne: '<path class="uz" d="M0 30L40 16L80 28L130 10L180 26L230 12L280 24L320 14"/><circle class="ko" cx="160" cy="80" r="7"/><path class="ko" d="M160 73v-9M153 80h-9M167 80h9"/>',
     f: t => { const s = seg(t, 0, 1); return { x: 60 + 200 * s.p, y: 122, a: -90, R: [s.v, 0] }; } },
-  { id: 'tepeden', ad: 'Tepeden', alt: 'gimbal 90°', tanim: 'Marina ve tekne desenleri. Yükselme ya da yavaş dönüşle birleştir.', gor: 'yan', L: [0, -1], g: 1,
+  { id: 'tepeden', z: 0, ad: 'Tepeden', alt: 'gimbal 90°', tanim: 'Marina ve tekne desenleri. Yükselme ya da yavaş dönüşle birleştir.', gor: 'yan', L: [0, -1], g: 1,
     sahne: ZEMIN + '<path class="ko" d="M126 126h16M150 126h16M174 126h16M138 120h16M162 120h16"/>',
     f: t => { const a = seg(t, 0, .32), b = seg(t, .4, 1); return { x: 160, y: 96 - 66 * b.p, a: 90 * a.p, L: [0, -b.v], g: a.v }; } },
-  { id: 'takip', ad: 'Takip', tanim: 'Gulet ya da tekneyi yandan / arkadan izle. Slow motion için elle.', gor: 'ust', R: [1, 0],
-    sahne: '<path class="iz" d="M0 48H320"/>',
-    tekne: 1, f: t => { const s = seg(t, 0, 1); return { x: 50 + 200 * s.p, y: 118, a: -90, R: [s.v, 0], bx: 50 + 200 * s.p, by: 48, ba: 0 }; } },
-  { id: 'ustunden', ad: 'Üstünden geçme', tanim: 'Konunun üstünden geç, gimbali yavaşça aşağı eğ.', gor: 'yan', R: [0, -1], g: 1,
+  { id: 'takip', z: 1, ad: 'Takip', tanim: 'Konunun arkasından, aynı hızda ve aynı mesafede izle. Slow motion için elle.', gor: 'ust', R: [0, -1],
+    sahne: '<path class="iz" d="M0 75H320"/>',
+    tekne: 1, f: t => { const s = seg(t, 0, 1), bx = 120 + 170 * s.p; return { x: bx - 75, y: 75, a: 0, R: [0, -s.v], bx, by: 75, ba: 0 }; } },
+  { id: 'ustunden', z: 1, ad: 'Üstünden geçme', tanim: 'Konunun üstünden geç, gimbali yavaşça aşağı eğ.', gor: 'yan', R: [0, -1], g: 1,
     sahne: ZEMIN + '<rect class="ko" x="146" y="96" width="28" height="34" rx="3"/>',
     f: t => { const s = seg(t, 0, 1), g = seg(t, .25, .8); return { x: 30 + 250 * s.p, y: 40, a: 28 + 62 * g.p, R: [0, -s.v], g: g.v }; } },
-  { id: 'egme', ad: 'Yukarıdan aşağı eğme', tanim: 'Gökyüzüne bakarak başla, aşağı eğip manzarayı aç. <b>Gimbal +60°</b>', gor: 'yan', g: 1,
+  { id: 'egme', z: 0, ad: 'Yukarıdan aşağı eğme', tanim: 'Gökyüzüne bakarak başla, aşağı eğip manzarayı aç. <b>Gimbal +60°</b>', gor: 'yan', g: 1,
     sahne: ZEMIN + '<path class="uz" d="M150 130L200 70L235 100L270 58L320 92"/><circle class="gn" cx="250" cy="26" r="9"/>',
-    f: t => { const s = seg(t, 0, 1); return { x: 70, y: 70, a: -60 + 82 * s.p, g: s.v }; } }
+    f: t => { const s = seg(t, 0, 1); return { x: 70, y: 70, a: -60 + 82 * s.p, g: s.v }; } },
+  { id: 'pan', z: 0, ad: 'Yerinde dönme', alt: 'pan', tanim: 'Drone yerinde durur, sadece döner. <b>Çok yavaş</b> ve tek yöne.', gor: 'ust', L: [1, 0],
+    sahne: '<path class="uz" d="M20 34L56 14L92 34M228 30L264 10L300 30"/><rect class="ko" x="34" y="104" width="22" height="22" rx="3"/><circle class="ko" cx="276" cy="114" r="9"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 160, y: 84, a: 210 + 120 * s.p, L: [s.v, 0] }; } },
+  { id: 'gimbalac', z: 0, ad: 'Gimbal açılış', tanim: 'Kamera yere bakarken başla, yavaşça ufka kaldır. Manzara açılır.', gor: 'yan', g: 1, gYon: -1,
+    sahne: ZEMIN + '<path class="uz" d="M170 130L218 78L250 104L284 66L320 92"/><path class="ko" d="M262 130V104h8v6h6v-6h8v6h6v-6h8v26Z"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 80, y: 60, a: 86 - 82 * s.p, g: s.v }; } },
+  { id: 'paralel', z: 1, ad: 'Paralel takip', tanim: 'Teknenin ya da aracın yanında, <b>aynı hızda</b> uç. Yan sensör yok, yol açık olsun.', gor: 'ust', R: [1, 0],
+    sahne: '<path class="iz" d="M0 48H320"/>',
+    tekne: 1, f: t => { const s = seg(t, 0, 1); return { x: 50 + 200 * s.p, y: 118, a: -90, R: [s.v, 0], bx: 50 + 200 * s.p, by: 48, ba: 0 }; } },
+  { id: 'paralaks', z: 1, ad: 'Paralaks', tanim: 'Yana kayarken yavaşça dön, konu ortada kalsın. Ön plan kayar, derinlik verir.', gor: 'ust', L: [-1, 0], R: [1, 0],
+    sahne: '<path class="ko" d="M148 50V34l12-9 12 9v16Z"/><circle class="ko" cx="70" cy="94" r="6"/><circle class="ko" cx="135" cy="94" r="6"/><circle class="ko" cx="200" cy="94" r="6"/><circle class="ko" cx="265" cy="94" r="6"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 50 + 220 * s.p, y: 130, hx: 160, hy: 40, L: [-s.v * .6, 0], R: [s.v, 0] }; } },
+  { id: 'vinc', z: 1, ad: 'Vinç', tanim: 'Yükselirken gimbali aşağı eğ, konu kadrajda kalsın.', gor: 'yan', L: [0, -1], g: 1,
+    sahne: ZEMIN + '<path class="ko" d="M224 130V108l18-14 18 14v22Z"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 100, y: 112 - 84 * s.p, hx: 242, hy: 116, L: [0, -s.v], g: s.v }; } },
+  { id: 'yukgeri', z: 1, ad: 'Yükselerek geri', alt: 'elle dronie', tanim: 'Geri ve yukarı birlikte, kamera konuya bakar. İyi kapanış.', gor: 'yan', L: [0, -1], R: [0, 1],
+    sahne: ZEMIN + '<path class="ko" d="M244 130V108l18-14 18 14v22Z"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 205 - 145 * s.p, y: 104 - 74 * s.p, hx: 262, hy: 116, L: [0, -s.v], R: [0, s.v] }; } },
+  { id: 'yorbit', z: 2, ad: 'Yükselen orbit', tanim: 'Orbit yaparken yavaşça yüksel. <b>Üç eksen birden</b>: önce düz orbiti otur.', gor: 'ust', L: [.7, -.7], R: [-1, 0],
+    sahne: '<circle class="iz" cx="160" cy="75" r="54"/><rect class="ko" x="149" y="64" width="22" height="22" rx="3"/>',
+    f: t => { const s = seg(t, 0, 1), th = (90 + 270 * s.p) * Math.PI / 180; return { x: 160 + 54 * Math.cos(th), y: 75 + 54 * Math.sin(th), hx: 160, hy: 75, olcek: .8 + .55 * s.p, L: [.7 * s.v, -.7 * s.v], R: [-s.v, 0] }; } },
+  { id: 'ondengeri', z: 2, ad: 'Önden geri takip', tanim: 'Konunun önünden, ona bakarak geri uç. <b>Arkanı göremezsin</b>: yolu önceden kontrol et.', gor: 'ust', R: [0, 1],
+    sahne: '<path class="iz" d="M0 75H320"/>',
+    tekne: 1, f: t => { const s = seg(t, 0, 1), bx = 40 + 170 * s.p; return { x: bx + 90, y: 75, a: 180, R: [0, s.v], bx, by: 75, ba: 0 }; } },
+  { id: 'engel', z: 2, ad: 'Engel arkasından açılma', tanim: 'Ağaç ya da duvarın arkasından yana kayarak çık. <b>Yan sensör yok</b>: mesafeyi geniş tut.', gor: 'ust', R: [1, 0],
+    sahne: '<circle class="ko" cx="80" cy="88" r="24"/><circle class="ko" cx="72" cy="82" r="7"/><circle class="ko" cx="89" cy="95" r="6"/><path class="ko" d="M208 34V20l12-9 12 9v14Z"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 80 + 150 * s.p, y: 132, a: -90, R: [s.v, 0] }; } },
+  { id: 'alcak', z: 2, ad: 'Alçak geçiş', tanim: 'Su ya da zeminin üstünden alçak ve hızlı. Su üstünde <b>en az 3–5 m</b>: aşağı sensör yanılabilir.', gor: 'yan', R: [0, -1],
+    sahne: '<path class="uz" d="M0 130' + 'q10 -5 20 0t20 0'.repeat(8) + '"/><path class="ko" d="M290 130V92l12-8 12 8v38"/>',
+    f: t => { const s = seg(t, 0, 1); return { x: 30 + 230 * s.p, y: 116, a: 10, R: [0, -s.v] }; } }
 ];
 const HAREKET_KURAL = '<b>Tek hareket, yavaş ve sabit hız</b> · başta ve sonda 3 sn boşluk · 10–15 sn, 2–3 kez';
 
@@ -769,7 +805,7 @@ function ok(cx, cy, [dx, dy]) {
 function kumanda(m) {
   const L = m.L || [0, 0], R = m.R || [0, 0], c = (v, cx) => `<circle class="${v[0] || v[1] ? 'cb' : 'cb pasif'}" cx="${cx}" cy="55" r="22"/>`;
   return `<svg class="kum" viewBox="0 0 170 92" aria-hidden="true"><rect class="gv" x="3" y="22" width="164" height="66" rx="20"/>
-    <rect class="${m.g ? 'tk' : 'tk pasif'}" x="20" y="3" width="34" height="14" rx="7"/>${m.g ? '<path class="ok" d="M66 2V18M60 12L66 18L72 12"/>' : ''}
+    <rect class="${m.g ? 'tk' : 'tk pasif'}" x="20" y="3" width="34" height="14" rx="7"/>${m.g ? `<path class="ok" d="${m.gYon < 0 ? 'M66 18V2M60 8L66 2L72 8' : 'M66 2V18M60 12L66 18L72 12'}"/>` : ''}
     ${c(L, 52)}${c(R, 118)}${ok(52, 55, L)}${ok(118, 55, R)}
     <circle class="tut" data-c="L" cx="52" cy="55" r="6"/><circle class="tut" data-c="R" cx="118" cy="55" r="6"/></svg>`;
 }
@@ -778,19 +814,80 @@ function droneSekil(gor) {
     ? '<g class="dr"><path d="M-9 -9L9 9M-9 9L9 -9"/><circle cx="-9" cy="-9" r="5"/><circle cx="9" cy="-9" r="5"/><circle cx="-9" cy="9" r="5"/><circle cx="9" cy="9" r="5"/><rect x="-4" y="-4" width="8" height="8" rx="2" class="dolu"/></g>'
     : '<g class="dr"><rect x="-9" y="-3" width="18" height="7" rx="3" class="dolu"/><path d="M-14 -8h10M4 -8h10M-9 -8v5M9 -8v5"/></g>';
 }
+/* --- senaryolar: ne çekiyorsun → hareketler çekim sırasıyla --- */
+const ZR = ['var(--kolay)', 'var(--orta)', 'var(--zor)'], ZAD = ['Kolay', 'Orta', 'Zor'], OTO_RENK = '#6f645d';
+const SEN_IK = {
+  emlak: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  tarihi: '<path d="M5 20V9h2.5v2.5H10V9h4v2.5h2.5V9H19v11z"/><path d="M10.5 20v-3.5h3V20"/>',
+  doga: '<path d="M3 19l6.5-11 4 6.5 2.5-3.5L21 19z"/>',
+  deniz: '<path d="M3 10c2.5-2.5 4.5 2.5 7 0s4.5 2.5 7 0 3 0 4 0"/><path d="M3 15c2.5-2.5 4.5 2.5 7 0s4.5 2.5 7 0 3 0 4 0"/>',
+  sehir: '<path d="M4 20V10h5v10M9 20V4h6v16M15 20v-7h5v7"/>',
+  kisi: '<circle cx="12" cy="7" r="3.2"/><path d="M5.5 20c0-4 2.9-6.5 6.5-6.5s6.5 2.5 6.5 6.5"/>',
+  insaat: '<path d="M4 20h16M7 20V5l10 3M7 5l-3 3M17 8v4"/><path d="M15.5 12h3v2.5h-3z"/>'
+};
+const SENARYO = [
+  { id: 'emlak', ad: 'Emlak', uyari: 'Komşu bahçe ve pencerelere kadraj verme · altın saat ya da hafif bulutlu',
+    a: [['tepeden', 'Arsa ve çatı'], ['acilma', 'Ev arkadan çıkar'], ['ileri', 'Cepheye yavaşça yaklaş'], ['paralaks', 'Cephe boyunca, eve kilitli'], ['orbit', 'Evin çevresinde yarım tur'], ['vinc', 'Yükselirken kamera eve bakar'], ['yukgeri', 'Kapanış: çevre ve konum']] },
+  { id: 'tarihi', ad: 'Tarihi yer · kale', uyari: 'Ören yerlerinde çoğunlukla ayrıca izin gerekir · kalabalığın üstünden geçme',
+    a: [['gimbalac', 'Yerden ufka, kale görünür'], ['acilma', 'Surların arkasından çık'], ['ustunden', 'Kalenin üstünden geç'], ['paralaks', 'Sur boyunca, kaleye kilitli'], ['orbit', 'Ya da POI ile otomatik'], ['yorbit', 'Yükselerek tur'], ['geri', 'Kapanış']] },
+  { id: 'doga', ad: 'Doğa · manzara', uyari: 'Yükseklikte rüzgâr yerdekinden sert · güneşte ND takılı olsun',
+    a: [['gimbalac', 'Yerden ufka'], ['ileri', 'Manzaraya doğru'], ['yukselme', 'Tepenin arkası açılır'], ['pan', 'Yavaş, tek yöne'], ['tepeden', 'Desen ve doku'], ['engel', 'Ağacın arkasından çık']] },
+  { id: 'deniz', ad: 'Deniz · sahil', uyari: 'Su üstünde en az 3–5 m · eve dönüş için batarya payını fazla bırak',
+    a: [['tepeden', 'Dalga ve kıyı, kayarak'], ['yandan', 'Kıyı boyunca'], ['paralel', 'Teknenin yanında'], ['orbit', 'Teknenin çevresinde'], ['alcak', 'Su üstü, alçak'], ['geri', 'Kapanış']] },
+  { id: 'sehir', ad: 'Şehir', uyari: 'Merkezlerin çoğu yasak ya da izinli bölge: DJI Fly\'a bak · insanların üstünden geçme',
+    a: [['yukselme', 'Açılış'], ['vinc', 'Meydan ya da bina'], ['paralaks', 'Bina önünde'], ['ustunden', 'Cadde üstünden'], ['tepeden', 'Kavşak, desen']] },
+  { id: 'kisi', ad: 'Kişi · araç takibi', uyari: 'Yolu önceden konuşun · konu drone\'un altından geçmesin',
+    a: [['takip', 'Arkadan, aynı hızda'], ['paralel', 'Yanından'], ['ondengeri', 'Önünden, ona bakarak'], ['orbit', 'Durunca çevresinde'], ['active', 'Ya da otomatik takip'], ['dronie', 'Kapanış']] },
+  { id: 'insaat', ad: 'İnşaat ilerleme', uyari: 'Her ziyarette aynı nokta, yükseklik, yön ve saat · vinç ve çalışanların üstünden geçme',
+    a: [['tepeden', 'Aynı nokta, aynı yükseklik'], ['yukselme', 'Aynı köşeden'], ['orbit', 'Ya da POI ile otomatik'], ['paralaks', 'Cephe boyunca'], ['yukgeri', 'Kapanış: çevre']] }
+];
+const hBul = id => HAREKETLER.concat(AKILLI).find(x => x.id === id);
+const hRenk = m => m.z == null ? OTO_RENK : ZR[m.z];
+let SEN_DURUM = (() => { try { return JSON.parse(localStorage.getItem('cekim:senaryo')) || {}; } catch (e) { return {}; } })();
+const senYaz = () => { try { localStorage.setItem('cekim:senaryo', JSON.stringify(SEN_DURUM)); } catch (e) {} };
+const SAG = '<svg class="ok" viewBox="0 0 8 13"><path d="M1.5 1.5l5 5-5 5"/></svg>';
+
 function hSatir(m) {
   const yan = m.oto ? '<span class="oto">OTOMATİK</span>' : kumanda(m);
-  return `<div class="hr" id="h-${m.id}"><button class="hbas" data-h="${m.id}" aria-expanded="false"><span><b>${m.ad}</b>${m.alt ? `<small>${m.alt}</small>` : ''}${m.rozet ? `<i class="rozet">${m.rozet}</i>` : ''}<em>${m.tanim}</em></span>${yan}</button><div class="hdetay" hidden></div></div>`;
+  return `<div class="hr${m.z != null ? ' z' : ''}" id="h-${m.id}" style="--c:${hRenk(m)}"><button class="hbas" data-h="${m.id}" aria-expanded="false"><span><b>${m.ad}</b>${m.alt ? `<small>${m.alt}</small>` : ''}${m.rozet ? `<i class="rozet">${m.rozet}</i>` : ''}<em>${m.tanim}</em></span>${yan}</button><div class="hdetay" hidden></div></div>`;
 }
-let hSekme = 'elle';
+let hSekme = 'senaryo', hAlt = 'elle', hSen = null;
+const LEJ = `<div class="lej">${ZAD.map((a, i) => `<span><i style="background:${ZR[i]}"></i>${a}</span>`).join('')}</div>`;
 function hareketlerCiz() {
-  const elle = hSekme === 'elle';
-  $('hareketler').innerHTML = `<div class="etiket">HAREKETLER · dokun, nasıl yapıldığını gör</div>
-    <div class="seg hseg"><button data-hs="elle" class="${elle ? 'on' : ''}">Elle</button><button data-hs="akilli" class="${elle ? '' : 'on'}">Akıllı mod</button></div>
-    <p class="hkural">${elle ? HAREKET_KURAL : AKILLI_KURAL}</p>${elle ? '<div id="setSerit"></div>' : ''}`
-    + (elle ? HAREKETLER.map(hSatir).join('') : AKILLI.map(m => m.grup ? `<div class="hgrup"><b>${m.grup}</b> ${m.grupNot}</div>` : hSatir(m)).join(''))
+  hAcik = null; cancelAnimationFrame(hRaf);
+  const ust = $('s-hareket').querySelector('.sbas');
+  ust.hidden = !!hSen;
+  if (hSen) return senaryoCiz();
+  const seg = `<div class="seg hseg"><button data-hs="senaryo" class="${hSekme === 'senaryo' ? 'on' : ''}">Senaryo</button><button data-hs="tum" class="${hSekme === 'tum' ? 'on' : ''}">Tüm hareketler</button></div>`;
+  if (hSekme === 'senaryo') {
+    $('hareketler').innerHTML = seg + '<div class="etiket">Ne çekiyorsun?</div>' + SENARYO.map(sn => {
+      const ms = sn.a.map(([id]) => hBul(id)), zor = ms.filter(m => m.z === 2).length;
+      const sirali = [0, 1, 2, null].flatMap(z => ms.filter(m => (m.z ?? null) === z));
+      return `<button class="sen" data-sen="${sn.id}"><span class="ik"><svg viewBox="0 0 24 24">${SEN_IK[sn.id]}</svg></span><span><b>${sn.ad}</b><small><span class="mini">${sirali.map(m => `<i style="--c:${hRenk(m)}"></i>`).join('')}</span>${ms.length} plan${zor ? ` · ${zor} zor` : ''}</small></span>${SAG}</button>`;
+    }).join('') + `<p class="hnot" style="margin-top:12px">Çizgiler planların zorluğu</p>${LEJ}`;
+    return;
+  }
+  const elle = hAlt === 'elle';
+  const sirali = [0, 1, 2].flatMap(z => HAREKETLER.filter(m => m.z === z));
+  $('hareketler').innerHTML = seg + `<div class="seg hseg"><button data-ha="elle" class="${elle ? 'on' : ''}">Elle</button><button data-ha="akilli" class="${elle ? '' : 'on'}">Akıllı mod</button></div>
+    <p class="hkural">${elle ? HAREKET_KURAL : AKILLI_KURAL}</p>${elle ? LEJ + '<div id="setSerit"></div>' : ''}`
+    + (elle ? sirali.map(hSatir).join('') : AKILLI.map(m => m.grup ? `<div class="hgrup"><b>${m.grup}</b> ${m.grupNot}</div>` : hSatir(m)).join(''))
     + (elle ? '<p class="hnot">Kumanda <b>Mod 2</b> (DJI varsayılan): sol çubuk yükseklik ve dönüş, sağ çubuk ileri-geri ve yana · sol üstteki teker gimbal</p>' : '');
   window.setCiz?.();
+}
+function senaryoCiz() {
+  const sn = SENARYO.find(x => x.id === hSen), bitti = SEN_DURUM[sn.id] || [];
+  const sira = sn.a.findIndex(([id]) => !bitti.includes(id)), n = sn.a.length, d = sn.a.filter(([id]) => bitti.includes(id)).length;
+  $('hareketler').innerHTML = `<div class="sbar"><button class="sgeri" data-sgeri aria-label="Senaryolara dön"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>${d ? '<button class="sifir" data-sifir>Sıfırla</button>' : ''}</div>
+    <div class="sbas sen-bas"><h2>${sn.ad}</h2></div>
+    <div class="ilerle">${d}/${n}<span><i style="width:${Math.round(d / n * 100)}%"></i></span></div>
+    <div class="uyk"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.3v.1"/></svg><span>${sn.uyari}</span></div>`
+    + sn.a.map(([id, not], i) => {
+      const m = hBul(id), ok = bitti.includes(id);
+      return `<div class="adim${ok ? ' bitti' : i === sira ? ' sira' : ''}" style="--c:${hRenk(m)}"><span class="no">${i + 1}</span>
+        <div class="hr" id="h-${id}"><button class="hbas k" data-h="${id}" aria-expanded="false"><span class="bar"></span><span>${i === sira ? '<i class="sir">SIRADAKİ</i>' : ''}<b>${m.ad}</b><em>${not}${m.oto ? ' · otomatik' : ''}</em></span></button><button class="ck" data-adim="${id}" aria-pressed="${ok}" aria-label="${m.ad}: çekildi">${IK.tik}</button><div class="hdetay" hidden></div></div></div>`;
+    }).join('')
+    + `<button class="sbtn" data-senliste>Çekim listeme ekle</button><p class="hnot">Plana dokun: nasıl yapıldığını gör · daireye dokun: çekildi</p>`;
 }
 let hAcik = null, hRaf = 0;
 function hareketAc(id) {
@@ -838,6 +935,20 @@ function hareketKapat() { if (hAcik) hareketAc(hAcik); }
 $('hareketler').addEventListener('click', e => {
   const s = e.target.closest('[data-hs]');
   if (s) { if (s.dataset.hs !== hSekme) { hareketKapat(); hSekme = s.dataset.hs; hareketlerCiz(); } return; }
+  const ha = e.target.closest('[data-ha]');
+  if (ha) { if (ha.dataset.ha !== hAlt) { hareketKapat(); hAlt = ha.dataset.ha; hareketlerCiz(); } return; }
+  const sn = e.target.closest('[data-sen]');
+  if (sn) { hSen = sn.dataset.sen; hareketlerCiz(); scrollTo(0, 0); return; }
+  if (e.target.closest('[data-sgeri]')) { hareketKapat(); hSen = null; hareketlerCiz(); scrollTo(0, 0); return; }
+  if (e.target.closest('[data-sifir]')) { hareketKapat(); delete SEN_DURUM[hSen]; senYaz(); hareketlerCiz(); return; }
+  const ck = e.target.closest('[data-adim]');
+  if (ck) {
+    const l = SEN_DURUM[hSen] = SEN_DURUM[hSen] || [], id = ck.dataset.adim, i = l.indexOf(id);
+    if (i >= 0) l.splice(i, 1); else l.push(id);
+    senYaz(); hareketKapat(); hareketlerCiz(); return;
+  }
+  const sl = e.target.closest('[data-senliste]');
+  if (sl) { const sn2 = SENARYO.find(x => x.id === hSen); sn2.a.forEach(([id]) => listeEkle(`${sn2.ad.split(' · ')[0]} · ${hBul(id).ad}`)); sl.textContent = '✓ Çekim listende'; sl.classList.add('ok'); sl.disabled = true; return; }
   const le = e.target.closest('[data-listeye]');
   if (le) { listeEkle(le.dataset.listeye); le.textContent = '✓ Listede'; le.classList.add('ok'); return; }
   const b = e.target.closest('[data-h]'); if (b) hareketAc(b.dataset.h);
@@ -851,7 +962,12 @@ document.querySelector('main').addEventListener('click', e => {
   if (b.dataset.k === 'konuF') S.hareket = (FOTO.find(x => x.id === S.konuF) || {}).d || 'sabit';
   kaydet(); ciz();
 });
-$('simdiBtn').addEventListener('click', () => { S.tarih = null; S.saat = null; S.isik = null; kaydet(); ciz(); });
+$('simdiBtn').addEventListener('click', () => { S.tarih = null; S.saat = null; S.isik = null; $('zamanSatir').hidden = true; $('saatSecBtn').setAttribute('aria-expanded', 'false'); kaydet(); ciz(); });
+$('saatSecBtn').addEventListener('click', () => { const z = $('zamanSatir'); z.hidden = !z.hidden; $('saatSecBtn').setAttribute('aria-expanded', String(!z.hidden)); ciz(); });
+$('yarinBtn').addEventListener('click', () => {
+  const p = parca(new Date(Date.now() + GUN)), n = parca(new Date());
+  S.tarih = tarihYaz(p); S.saat = S.saat || `${iki(n.h)}:${iki(n.dk)}`; S.isik = null; kaydet(); ciz();
+});
 $('tarihIn').addEventListener('change', e => { S.tarih = e.target.value || null; S.isik = null; kaydet(); ciz(); });
 $('saatIn').addEventListener('change', e => { S.saat = e.target.value || null; S.isik = null; kaydet(); ciz(); });
 $('paylasBtn').addEventListener('click', async () => {
