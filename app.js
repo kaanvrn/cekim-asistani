@@ -82,11 +82,17 @@ const ISIK = [
 
 /* --- Sony A7 IV + 50mm f/1.2 (foto_02_konu, video_02_isik) --- */
 const FOTO = [
-  { id: 'portre', ad: 'Portre', tanim: 'tek kişi, arka plandan ayır', f: 1.8, mode: 'AF-C', alan: 'Wide', not: '<b>Baş-omuz f/2.8</b> · bel üstü f/1.8 · tam boy f/1.2, gölgede' },
-  { id: 'sokak', ad: 'Sokak · gezi', tanim: 'insan ve ortam birlikte, hızlı an', f: 5.6, mode: 'AF-C', alan: 'Wide', not: 'Derin sahne <b>f/8</b> · hareket varsa Min. SS <b>1/500</b>' },
-  { id: 'manzara', ad: 'Manzara · mimari', tanim: 'önden arkaya her şey net', f: 8, mode: 'AF-S', alan: 'Spot: M', not: 'Netlemeyi <b>~10 m</b>\'ye koy · ön plan varsa <b>f/11</b>' },
-  { id: 'detay', ad: 'Detay · ürün', tanim: 'yakın plan, küçük konu', f: 4, mode: 'AF-S', alan: 'Spot: S', not: 'En yakın <b>40 cm</b> · net alan ~1.5 cm, gerekirse <b>f/5.6+</b>' }
+  { id: 'portre', ad: 'Portre', tanim: 'tek kişi, arka plandan ayır', f: 1.8, mode: 'AF-C', alan: 'Wide', h: ['sabit', 'yuru', 'kos'], d: 'sabit', not: '<b>Baş-omuz f/2.8</b> · bel üstü f/1.8 · tam boy f/1.2, gölgede' },
+  { id: 'sokak', ad: 'Sokak · gezi', tanim: 'insan ve ortam birlikte, hızlı an', f: 5.6, mode: 'AF-C', alan: 'Wide', h: ['sabit', 'yuru', 'kos', 'hizli', 'cok'], d: 'yuru', not: 'Derin sahne <b>f/8</b>' },
+  { id: 'manzara', ad: 'Manzara · mimari', tanim: 'önden arkaya her şey net', f: 8, mode: 'AF-S', alan: 'Spot: M', ek: 'Kadrajdan geçen insan ya da araç varsa <b>Sokak</b>\'a geç', not: 'Netlemeyi <b>~10 m</b>\'ye koy · ön plan varsa <b>f/11</b>' },
+  { id: 'detay', ad: 'Detay · ürün', tanim: 'yakın plan, küçük konu', f: 4, mode: 'AF-S', alan: 'Spot: S', ek: 'Rüzgârda sallanan çiçek, yaprak varsa en az <b>1/500</b>', not: 'En yakın <b>40 cm</b> · net alan ~1.5 cm, gerekirse <b>f/5.6+</b>' }
 ];
+/* foto hareketi → en düşük enstantane (Min. SS); Manzara ve Detay'da satır yok */
+const FOTO_HAREKET = [
+  { id: 'sabit', ad: 'Sabit', ss: 125 }, { id: 'yuru', ad: 'Yürüyen', ss: 250 }, { id: 'kos', ad: 'Koşan', ss: 500 },
+  { id: 'hizli', ad: 'Hızlı', ss: 1000 }, { id: 'cok', ad: 'Çok hızlı', ss: 2000 }
+];
+const fotoHareket = k => k.h ? (k.h.includes(S.hareket) ? S.hareket : k.d) : 'sabit';
 const VIDEO = [
   { id: 'tek', ad: 'Tek kişi', tanim: 'sakin, arka plan erisin', f: 1.8 },
   { id: 'ortam', ad: 'Kişi + ortam', tanim: 'varsayılan', f: 2.8 },
@@ -98,7 +104,7 @@ const MR = [
   { id: 'MR3', ad: 'MR3 · süper slow', fmt: 'HD 100p', ss: '1/200', kademe: 2, pr: '%25' }
 ];
 const KURULUM_KAMERA = {
-  foto: ['Mod <b>A</b> · sen f seçersin', '<b>ISO AUTO</b> · Max 6400 · Min. SS 1/250', 'File Format: <b>RAW & JPEG</b> · Lossless Comp', 'White Balance: <b>Auto</b>', 'Face/Eye Prior. in AF: <b>On</b> · Human', 'SteadyShot: <b>On</b> · tripodda Off', 'Release w/o Card: <b>Disable</b>'],
+  foto: ['Mod <b>A</b> · sen f seçersin', '<b>ISO AUTO</b> · Max 6400 · Min. SS <b>1/125</b> · hareket varsa karttaki değere çek', 'File Format: <b>RAW & JPEG</b> · Lossless Comp', 'White Balance: <b>Auto</b>', 'Face/Eye Prior. in AF: <b>On</b> · Human', 'SteadyShot: <b>On</b> · tripodda Off', 'Release w/o Card: <b>Disable</b>'],
   video: ['Mod <b>M</b> · ISO AUTO · tekerlekte MR1/2/3', 'Picture Profile: <b>PP11 S-Cinetone</b>', 'White Balance: <b>Kelvin</b> elle', '<b>AF-C</b> · Face/Eye Prior. in AF: On', 'Record: 25p 140M · 50p 200M <b>4:2:2 10bit</b> · HD 100p 4:2:0', 'Pozlama telafisi <b>0</b>']
 };
 
@@ -158,7 +164,7 @@ const YERLER0 = [
   { ad: 'İzmir', lat: 38.4237, lng: 27.1428, tz: TR }, { ad: 'Bodrum', lat: 37.0344, lng: 27.4305, tz: TR },
   { ad: 'Antalya', lat: 36.8969, lng: 30.7133, tz: TR }, { ad: 'Kapadokya', lat: 38.6431, lng: 34.8289, tz: TR }
 ];
-const VARSAYILAN = { cihaz: null, mod: 'foto', konuF: 'portre', konuV: 'ortam', mr: 'MR1', profil: 'dcine', dhiz: 'n', iKonu: 'portre', iApp: 'kamera', iHiz: 'n', bmHiz: 'n', isik: null, yer: 'gps', gps: null, yerler: YERLER0, tarih: null, saat: null };
+const VARSAYILAN = { cihaz: null, mod: 'foto', konuF: 'portre', hareket: 'sabit', konuV: 'ortam', mr: 'MR1', profil: 'dcine', dhiz: 'n', iKonu: 'portre', iApp: 'kamera', iHiz: 'n', bmHiz: 'n', isik: null, yer: 'gps', gps: null, yerler: YERLER0, tarih: null, saat: null };
 let S = { ...VARSAYILAN };
 try { Object.assign(S, JSON.parse(localStorage.getItem('cekim:durum') || '{}')); } catch (e) {}
 const kaydet = () => { try { localStorage.setItem('cekim:durum', JSON.stringify(S)); } catch (e) {} };
@@ -279,7 +285,11 @@ function ciz() {
   if (c === 'drone') G.push(['PROFİL', 'profil', D_PROFIL], ['HIZ', 'dhiz', D_HIZ]);
   if (c === 'kamera') {
     G.push(['', 'mod', MODLAR]);
-    if (S.mod === 'foto') G.push(['NE ÇEKİYORSUN', 'konuF', FOTO]);
+    if (S.mod === 'foto') {
+      const kF = FOTO.find(x => x.id === S.konuF) || FOTO[0];
+      G.push(['NE ÇEKİYORSUN', 'konuF', FOTO]);
+      if (kF.h) { S.hareket = fotoHareket(kF); G.push(['HAREKET', 'hareket', FOTO_HAREKET.filter(x => kF.h.includes(x.id))]); }
+    }
     else G.push(['NE ÇEKİYORSUN', 'konuV', VIDEO], ['HIZ', 'mr', MR]);
   }
   if (c === 'iphone') {
@@ -342,13 +352,18 @@ function havaNotlari(w, c, isik) {
 /* --- sonuç üreticileri --- */
 function fotoSonuc(isik) {
   const k = FOTO.find(x => x.id === S.konuF) || FOTO[0];
+  const hId = fotoHareket(k), hr = FOTO_HAREKET.find(x => x.id === hId);
+  const odak = hId === 'sabit' ? k.mode : 'AF-C';
   let f = k.f; const n = [k.not];
   if (isik === 'gunes' && f < 2) { f = 2; n.unshift('<b>Tam güneşte f/2\'den açma:</b> 1/8000 yetmez, foto patlar'); }
   if (isik === 'gece' && k.id === 'sokak') { f = 2; n.unshift('Gece sokakta <b>f/2</b>'); }
+  if (isik === 'gece' && hr.ss >= 500) n.unshift(`<b>1/${hr.ss}</b> gece ISO 6400'ü aşar, kamera enstantaneyi kendisi düşürür · diyaframı aç ya da bir kademe yavaş seç`);
+  if (k.h && hId !== 'sabit') n.push('Yandan geçiyorsa <b>bir kademe hızlı</b> · sana geliyorsa bir kademe yavaş');
+  if (k.ek) n.push(k.ek);
   if (isik === 'gece') n.push('ISO 6400\'e dayanınca diyaframı aç', 'Karanlıkta parlak konu: telafi <b>−0.7</b>');
   if (isik === 'altin' || isik === 'gunes') n.push('Güneş konunun arkasındaysa telafi <b>+0.7</b>, sonra 0\'a al');
   if (isik === 'golge' || isik === 'bulut') n.push('Beyaz duvar, kum, kar varsa telafi <b>+0.7</b>');
-  return { baslik: k.ad, tanim: k.tanim, kutular: [['DİYAFRAM', 'f/' + f], ['FOCUS MODE', k.mode], ['FOCUS AREA', k.alan]], sabit: ['Mod A', 'ISO AUTO ≤ 6400', k.id === 'sokak' ? 'Min. SS 1/250 (hareket 1/500)' : 'Min. SS 1/250', 'WB Auto · RAW'], notlar: n };
+  return { baslik: k.ad, tanim: k.tanim, kutular: [['DİYAFRAM', 'f/' + f], ['MIN. SS', '1/' + hr.ss], ['FOCUS MODE', odak]], sabit: ['Mod A', 'ISO AUTO ≤ 6400', 'Focus area: ' + k.alan, 'WB Auto · RAW'], notlar: n };
 }
 const ND = s => s <= 0.25 ? 'yok' : 'ND' + 2 ** Math.round(s);
 function videoSonuc(isik) {
@@ -800,6 +815,7 @@ document.querySelector('main').addEventListener('click', e => {
   if (e.target.closest('[data-yerac]')) { $('yerBtn').click(); return; }
   const b = e.target.closest('[data-k]'); if (!b) return;
   S[b.dataset.k] = b.dataset.v;
+  if (b.dataset.k === 'konuF') S.hareket = (FOTO.find(x => x.id === S.konuF) || {}).d || 'sabit';
   kaydet(); ciz();
 });
 $('simdiBtn').addEventListener('click', () => { S.tarih = null; S.saat = null; S.isik = null; kaydet(); ciz(); });
@@ -889,7 +905,7 @@ function listeCiz() {
     ? KAYIT.map(x => `<div class="cl"><button class="ch" data-ka="${x.id}"><span>${esc(x.baslik)}<small>${esc(x.ozet)}</small><small>${esc(x.alt)}</small></span></button><button class="sil" data-ksil="${x.id}" aria-label="Sil">✕</button></div>`).join('')
     : '<div class="bosk">Çekim ekranındaki sonuç kartında <b>Kaydet</b>\'e bas, ayar burada durur.</div>';
 }
-const AYAR_KEY = ['cihaz', 'mod', 'konuF', 'konuV', 'mr', 'profil', 'dhiz', 'iKonu', 'iApp', 'iHiz', 'bmHiz', 'isik'];
+const AYAR_KEY = ['cihaz', 'mod', 'konuF', 'hareket', 'konuV', 'mr', 'profil', 'dhiz', 'iKonu', 'iApp', 'iHiz', 'bmHiz', 'isik'];
 const CIHAZ_AD = { drone: 'Mini 3 Pro', kamera: 'A7 IV', iphone: 'iPhone 11' };
 function ayarKaydet() {
   if (!SONUC || !S.cihaz) return;
